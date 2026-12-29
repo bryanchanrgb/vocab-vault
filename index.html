@@ -16,6 +16,8 @@
   <!-- PWA Manifest & Icon (Required for Android Install + Web Share Target) -->
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- Inter, Noto Sans SC (for crisp Chinese typography) & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -58,6 +60,11 @@
       </div>
 
       <div class="flex items-center gap-1">
+        <button id="btn-install-app" type="button" title="Install VocabVault"
+          class="hidden rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 transition">
+          Install
+        </button>
+
         <!-- Quick Add Card Button -->
         <button id="btn-quick-add" type="button" title="Add New Card"
           class="flex h-9 w-9 items-center justify-center rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/80 active:scale-95 transition">
@@ -732,6 +739,42 @@
           navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
             console.warn('Service worker registration skipped:', err);
           });
+        });
+      }
+    })();
+
+    (function setupInstallPrompt() {
+      let deferredInstallPrompt = null;
+
+      function installButton() {
+        return document.getElementById('btn-install-app');
+      }
+
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        const btn = installButton();
+        if (btn) btn.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        const btn = installButton();
+        if (btn) btn.classList.add('hidden');
+      });
+
+      const btn = installButton();
+      if (btn) {
+        btn.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          try {
+            await deferredInstallPrompt.userChoice;
+          } catch (err) {
+            console.warn('Install prompt closed:', err);
+          }
+          deferredInstallPrompt = null;
+          btn.classList.add('hidden');
         });
       }
     })();
@@ -1671,6 +1714,18 @@
 
     function addModalLabelsFromText(rawText) {
       const incoming = normalizeLabels(rawText);
+      if (incoming.length === 0) return;
+
+      const seen = new Set(modalLabels.map((label) => label.toLowerCase()));
+      for (const label of incoming) {
+        const key = label.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        modalLabels.push(label);
+      }
+      renderModalLabelEditor();
+    }
+
     function openCardModal(card = null, prefill = null) {
       document.getElementById('modal-card-title').textContent = card ? `Edit Card #${card.id}` : 'Add Flashcard';
       document.getElementById('field-card-id').value = card ? card.id : '';
