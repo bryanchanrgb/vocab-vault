@@ -441,7 +441,7 @@
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-sm font-semibold">IndexedDB Inspector</h2>
-              <p class="text-[11px] font-mono text-zinc-400 dark:text-zinc-500">VocabVaultDB (v2) · cards</p>
+              <p id="db-schema-label" class="text-[11px] font-mono text-zinc-400 dark:text-zinc-500">VocabVaultDB (v2) · cards</p>
             </div>
             <span id="db-persist-badge" class="rounded-full border border-zinc-200 dark:border-zinc-700 px-2.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">Checking</span>
           </div>
@@ -559,6 +559,100 @@
   </div>
 
   <!-- =================================================================== -->
+  <!-- MODAL 0: SHARE / HIGHLIGHT CAPTURE CHOOSER                           -->
+  <!-- =================================================================== -->
+  <div id="modal-capture" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold">Add captured text</h3>
+          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Choose how this selection should enter IndexedDB.</p>
+        </div>
+        <button id="btn-close-capture" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 px-3.5 py-3">
+        <div class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Captured text</div>
+        <p id="capture-text-preview" class="mt-1.5 max-h-28 overflow-y-auto text-sm leading-relaxed text-zinc-800 dark:text-zinc-100 whitespace-pre-wrap break-words"></p>
+      </div>
+
+      <div class="space-y-2.5">
+        <button id="btn-capture-manual" type="button"
+          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 px-4 py-3.5 text-left active:scale-[0.99] transition">
+          <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Manual add</div>
+          <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Open the card and fill in the remaining fields yourself.</div>
+        </button>
+        <button id="btn-capture-gemini" type="button"
+          class="w-full rounded-2xl bg-zinc-900 dark:bg-zinc-100 px-4 py-3.5 text-left text-white dark:text-zinc-950 active:scale-[0.99] transition">
+          <div class="text-sm font-semibold">Add with Gemini</div>
+          <div class="mt-0.5 text-xs opacity-75">Open Gemini with a schema prompt for one card or many, then import the JSON it returns.</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 0B: GEMINI PROMPT + JSON RETURN                                -->
+  <!-- =================================================================== -->
+  <div id="modal-gemini" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold">Gemini add</h3>
+          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">The prompt is generated from the current card schema.</p>
+        </div>
+        <button id="btn-close-gemini" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <ol class="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+        <li>1. The prompt is copied. Paste it into Gemini and send it.</li>
+        <li>2. Copy the JSON Gemini returns. One object or an array both work.</li>
+        <li>3. Come back here and import it, or Share the JSON to VocabVault.</li>
+      </ol>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label for="gemini-prompt-text" class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Schema prompt</label>
+          <button id="btn-copy-gemini-prompt" type="button" class="text-[11px] font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-2">Copy prompt</button>
+        </div>
+        <textarea id="gemini-prompt-text" rows="7" readonly
+          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-[11px] leading-relaxed focus:outline-none"></textarea>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-open-gemini" type="button"
+          class="rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
+          Open Gemini
+        </button>
+        <button id="btn-share-gemini-prompt" type="button"
+          class="rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 active:scale-[0.98] transition">
+          Share prompt
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="gemini-json-input" class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Gemini JSON</label>
+        <textarea id="gemini-json-input" rows="6" placeholder="Paste one card object or an array of cards..."
+          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-xs focus:border-zinc-500 focus:outline-none"></textarea>
+        <div id="gemini-import-status" class="text-xs text-zinc-500 dark:text-zinc-400">Waiting for Gemini JSON...</div>
+      </div>
+
+      <button id="btn-import-gemini-json" type="button" disabled
+        class="w-full rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 disabled:opacity-35 disabled:pointer-events-none active:scale-[0.98] transition">
+        Import into IndexedDB
+      </button>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
   <!-- MODAL 1: ADD / EDIT SINGLE CARD                                      -->
   <!-- =================================================================== -->
   <div id="modal-card" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
@@ -654,7 +748,7 @@
             Insert Chinese Example
           </button>
         </div>
-        <pre class="overflow-x-auto font-mono text-[10px] text-zinc-600 dark:text-zinc-300">[
+        <pre id="bulk-schema-preview" class="overflow-x-auto font-mono text-[10px] text-zinc-600 dark:text-zinc-300">[
   { "term": "加油", "translation": "Keep going", "labels": ["Daily", "Spoken"], "notes": "jiāyóu" }
 ]</pre>
       </div>
@@ -714,21 +808,39 @@
      * VocabVault — Local-First PWA Prototype
      * ---------------------------------------------------------
      * Storage Engine: Native IndexedDB (zero external DB dependencies)
-     * Persistent Schema (ObjectStore: "cards", DB v2):
-     *   - id: number (autoIncrement primary key)
-     *   - term: string (required)
-     *   - translation: string (required)
-     *   - labels: string[] (0 or more multiclass category labels)
-     *   - notes: string (optional)
-     *   - lastDrawnAt: string | null (ISO timestamp)
-     *   - lastCorrect: boolean | null (true | false | null if unseen)
-     *   - createdAt: string (ISO timestamp)
+     * CARD_SCHEMA below is the single source of truth for IndexedDB fields,
+     * import validation, bulk examples, and the Gemini add prompt.
      *
      * Ephemeral Loop State (kept in RAM only, never saved to DB):
      *   - activeQueue: Card[]
      *   - forgottenPile: Card[]
      *   - firstTryMissIds: Set<number>
      */
+
+    // =========================================================================
+    // 0. CARD SCHEMA (single source of truth for DB, import, and Gemini)
+    // =========================================================================
+    const CARD_SCHEMA = {
+      dbName: 'VocabVaultDB',
+      version: 2,
+      storeName: 'cards',
+      fields: [
+        { name: 'id', type: 'number', required: false, writable: false, generated: true, description: 'Auto-increment primary key assigned by IndexedDB.' },
+        { name: 'term', type: 'string', required: true, writable: true, description: 'Chinese vocabulary term or phrase.' },
+        { name: 'translation', type: 'string', required: true, writable: true, description: 'English meaning. The study loop prompts with this English text.' },
+        { name: 'labels', type: 'string[]', required: false, writable: true, defaultValue: [], description: 'Zero or more category labels, for example Daily or Idioms.' },
+        { name: 'notes', type: 'string', required: false, writable: true, defaultValue: '', description: 'Optional pinyin, example sentence, or study notes.' },
+        { name: 'lastDrawnAt', type: 'string|null', required: false, writable: false, generated: true, description: 'ISO timestamp of the last study draw, or null if unseen.' },
+        { name: 'lastCorrect', type: 'boolean|null', required: false, writable: false, generated: true, description: 'true if remembered, false if missed, or null if unseen.' },
+        { name: 'createdAt', type: 'string', required: false, writable: false, generated: true, description: 'ISO timestamp assigned when the card is created.' },
+      ],
+      examples: [
+        { term: '加油', translation: 'Keep going', labels: ['Daily', 'Spoken'], notes: 'jiāyóu' },
+        { term: '缘分', translation: 'Fate; serendipitous connection', labels: ['Daily', 'Culture'], notes: 'yuánfèn — 我们很有缘分' },
+      ],
+    };
+
+    const GEMINI_APP_URL = 'https://gemini.google.com/app';
 
     // =========================================================================
     // 1. PWA SERVICE WORKER REGISTRATION (Enables Android Install + Offline)
@@ -782,9 +894,9 @@
     // =========================================================================
     // 2. INDEXEDDB WRAPPER (TRANSPARENT, PROMISE-BASED, SELF-CONTAINED)
     // =========================================================================
-    const DB_NAME = 'VocabVaultDB';
-    const DB_VERSION = 2;
-    const STORE_NAME = 'cards';
+    const DB_NAME = CARD_SCHEMA.dbName;
+    const DB_VERSION = CARD_SCHEMA.version;
+    const STORE_NAME = CARD_SCHEMA.storeName;
     const UNLABELED_TOKEN = '__unlabeled__';
 
     /**
@@ -819,6 +931,246 @@
     /** Safely read a card's normalized labels array */
     function getCardLabels(card) {
       return Array.isArray(card.labels) ? card.labels : normalizeLabels(card.labels, card.deck);
+    }
+
+    function getWritableSchemaFields() {
+      return CARD_SCHEMA.fields.filter((field) => field.writable);
+    }
+
+    function getGeneratedSchemaFields() {
+      return CARD_SCHEMA.fields.filter((field) => field.generated);
+    }
+
+    function schemaExampleCards() {
+      return CARD_SCHEMA.examples.map((example) => {
+        const card = {};
+        for (const field of getWritableSchemaFields()) {
+          card[field.name] = example[field.name] ?? field.defaultValue ?? (field.type === 'string[]' ? [] : '');
+        }
+        return card;
+      });
+    }
+
+    function describeSchemaForPrompt() {
+      const writable = getWritableSchemaFields()
+        .map((field) => `- ${field.name} (${field.type}${field.required ? ', required' : ', optional'}): ${field.description}`)
+        .join('\n');
+      const generated = getGeneratedSchemaFields()
+        .map((field) => `- ${field.name} (${field.type}): ${field.description}`)
+        .join('\n');
+      return [
+        `Database: ${CARD_SCHEMA.dbName} v${CARD_SCHEMA.version}, object store "${CARD_SCHEMA.storeName}".`,
+        'Writable fields Gemini must fill:',
+        writable,
+        'Generated fields VocabVault assigns. Omit these from the JSON:',
+        generated,
+      ].join('\n');
+    }
+
+    function getAppImportBaseUrl() {
+      const url = new URL('./index.html', window.location.href);
+      url.search = '';
+      url.hash = '';
+      return url.toString();
+    }
+
+    function extractSharedPhrase(rawShared, sharedUrl) {
+      let phrase = String(rawShared || '').trim();
+      if (sharedUrl && phrase.endsWith(sharedUrl)) {
+        phrase = phrase.slice(0, -sharedUrl.length).trim();
+      }
+      return phrase.replace(/^[“”"']+|[“”"']+$/g, '').trim();
+    }
+
+    function extractJsonPayload(rawText) {
+      let text = String(rawText || '').trim();
+      if (!text) throw new Error('No JSON found');
+      const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenced) text = fenced[1].trim();
+      if (!(text.startsWith('[') || text.startsWith('{'))) {
+        const arrayStart = text.indexOf('[');
+        const objectStart = text.indexOf('{');
+        const starts = [arrayStart, objectStart].filter((idx) => idx >= 0);
+        if (starts.length === 0) throw new Error('No JSON object or array found');
+        text = text.slice(Math.min(...starts)).trim();
+      }
+      return JSON.parse(text);
+    }
+
+    function looksLikeCardJson(rawText) {
+      try {
+        const parsed = extractJsonPayload(rawText);
+        const items = Array.isArray(parsed) ? parsed : [parsed];
+        return items.length > 0 && items.every((item) => item && typeof item === 'object' && (item.term || item.translation));
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function normalizeImportedCard(item, index) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new Error(`Item #${index + 1} is not an object`);
+      }
+
+      const card = {};
+      for (const field of getWritableSchemaFields()) {
+        const rawValue = item[field.name];
+        if (field.name === 'labels') {
+          if (rawValue !== undefined && rawValue !== null && !Array.isArray(rawValue) && typeof rawValue !== 'string') {
+            throw new Error(`Item #${index + 1} "labels" must be an array of strings`);
+          }
+          card.labels = normalizeLabels(rawValue, item.deck);
+          continue;
+        }
+
+        const value = rawValue == null ? '' : String(rawValue).trim();
+        if (field.required && !value) {
+          throw new Error(`Item #${index + 1} requires "${field.name}"`);
+        }
+        card[field.name] = value || field.defaultValue || '';
+      }
+      return card;
+    }
+
+    function parseCardImport(rawText) {
+      const parsed = extractJsonPayload(rawText);
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      if (items.length === 0) throw new Error('JSON contains no cards');
+      return items.map((item, index) => normalizeImportedCard(item, index));
+    }
+
+    function buildGeminiPrompt(sourceText) {
+      const example = JSON.stringify(schemaExampleCards(), null, 2);
+      return [
+        'You are creating VocabVault flashcards for a local-first Chinese study app.',
+        'Read the captured text and create one card per distinct vocabulary item.',
+        'If the capture is a single word or phrase, return one card. If it contains multiple items, return every item.',
+        '',
+        describeSchemaForPrompt(),
+        '',
+        'Rules:',
+        '- Return ONLY valid JSON. No markdown, no commentary.',
+        '- Always return a JSON array, even for a single card.',
+        '- term must be Chinese. translation must be English.',
+        '- If the captured text is English, put it in translation and supply the Chinese term.',
+        '- If the captured text is Chinese, put it in term and supply the English translation.',
+        '- labels must be an array of short strings. Use [] when none fit.',
+        '- notes should include pinyin and a short example when useful.',
+        '- Do not invent ids or study-history fields.',
+        '',
+        'Example:',
+        example,
+        '',
+        'Captured text:',
+        sourceText,
+        '',
+        'After you reply, the user will copy the JSON and import it into VocabVault:',
+        getAppImportBaseUrl(),
+      ].join('\n');
+    }
+
+    let pendingCaptureText = '';
+    let pendingGeminiCards = [];
+
+    function closeCaptureModal() {
+      document.getElementById('modal-capture').classList.add('hidden');
+    }
+
+    function closeGeminiModal() {
+      document.getElementById('modal-gemini').classList.add('hidden');
+    }
+
+    function openCaptureChooser(phrase) {
+      pendingCaptureText = phrase;
+      document.getElementById('capture-text-preview').textContent = phrase;
+      document.getElementById('modal-capture').classList.remove('hidden');
+    }
+
+    function prefillFromCapturedText(phrase) {
+      const hasChinese = /[\u4e00-\u9fff]/.test(phrase);
+      return {
+        term: hasChinese ? phrase : '',
+        translation: hasChinese ? '' : phrase,
+        notes: '',
+        fromShare: true,
+      };
+    }
+
+    async function copyPromptText(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (err) {
+        console.warn('Clipboard API copy failed:', err);
+      }
+      return copyTextToClipboard(text);
+    }
+
+    function openGeminiApp() {
+      window.open(GEMINI_APP_URL, '_blank', 'noopener');
+    }
+
+    async function startGeminiCapture(phrase) {
+      const prompt = buildGeminiPrompt(phrase);
+      document.getElementById('gemini-prompt-text').value = prompt;
+      document.getElementById('gemini-json-input').value = '';
+      pendingGeminiCards = [];
+      document.getElementById('btn-import-gemini-json').disabled = true;
+      document.getElementById('gemini-import-status').textContent = 'Waiting for Gemini JSON...';
+      document.getElementById('gemini-import-status').className = 'text-xs text-zinc-500 dark:text-zinc-400';
+      closeCaptureModal();
+      document.getElementById('modal-gemini').classList.remove('hidden');
+
+      const copied = await copyPromptText(prompt);
+      showToast(copied ? 'Gemini prompt copied' : 'Copy the prompt, then open Gemini', copied ? 'success' : 'warn');
+      openGeminiApp();
+    }
+
+    function validateGeminiJsonInput() {
+      const raw = document.getElementById('gemini-json-input').value.trim();
+      const statusEl = document.getElementById('gemini-import-status');
+      const importBtn = document.getElementById('btn-import-gemini-json');
+      if (!raw) {
+        pendingGeminiCards = [];
+        statusEl.textContent = 'Waiting for Gemini JSON...';
+        statusEl.className = 'text-xs text-zinc-500 dark:text-zinc-400';
+        importBtn.disabled = true;
+        return;
+      }
+      try {
+        pendingGeminiCards = parseCardImport(raw);
+        statusEl.textContent = `Valid JSON: ${pendingGeminiCards.length} ${pendingGeminiCards.length === 1 ? 'card' : 'cards'} ready to import`;
+        statusEl.className = 'text-xs font-semibold text-emerald-600 dark:text-emerald-400';
+        importBtn.disabled = false;
+      } catch (err) {
+        pendingGeminiCards = [];
+        statusEl.textContent = `Invalid JSON: ${err.message}`;
+        statusEl.className = 'text-xs font-medium text-rose-600 dark:text-rose-400';
+        importBtn.disabled = true;
+      }
+    }
+
+    async function importParsedCards(cards, { skipDuplicates = true } = {}) {
+      const existingTerms = new Set(state.cards.map((card) => card.term.trim().toLowerCase()));
+      const toInsert = skipDuplicates
+        ? cards.filter((card) => !existingTerms.has(card.term.trim().toLowerCase()))
+        : cards;
+      if (toInsert.length === 0) {
+        showToast('All imported terms already exist', 'warn');
+        return 0;
+      }
+      const added = await CardDB.bulkAdd(toInsert);
+      await refreshFromDB();
+      return added;
+    }
+
+    function renderSchemaHints() {
+      const label = document.getElementById('db-schema-label');
+      if (label) label.textContent = `${CARD_SCHEMA.dbName} (v${CARD_SCHEMA.version}) · ${CARD_SCHEMA.storeName}`;
+      const preview = document.getElementById('bulk-schema-preview');
+      if (preview) preview.textContent = JSON.stringify(schemaExampleCards(), null, 2);
     }
 
     const CardDB = {
@@ -1779,22 +2131,7 @@
       }
 
       try {
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) {
-          throw new Error('Root JSON value must be an array [ ... ]');
-        }
-        const valid = [];
-        for (let i = 0; i < parsed.length; i++) {
-          const item = parsed[i];
-          if (!item || typeof item !== 'object') throw new Error(`Item #${i + 1} is not an object`);
-          if (!item.term || !item.translation) {
-            throw new Error(`Item #${i + 1} requires both "term" and "translation"`);
-          }
-          if (item.labels !== undefined && !Array.isArray(item.labels) && typeof item.labels !== 'string') {
-            throw new Error(`Item #${i + 1} "labels" must be an array of strings`);
-          }
-          valid.push(item);
-        }
+        const valid = parseCardImport(raw);
         parsedBulkCards = valid;
         statusEl.textContent = `Valid JSON: ${valid.length} ${valid.length === 1 ? 'card' : 'cards'} ready to import`;
         statusEl.className = 'text-xs font-semibold text-emerald-600 dark:text-emerald-400';
@@ -2067,18 +2404,59 @@
         }
       });
 
+      // Share / highlight capture chooser
+      document.getElementById('btn-close-capture').addEventListener('click', closeCaptureModal);
+      document.getElementById('btn-capture-manual').addEventListener('click', () => {
+        const phrase = pendingCaptureText;
+        closeCaptureModal();
+        openCardModal(null, prefillFromCapturedText(phrase));
+      });
+      document.getElementById('btn-capture-gemini').addEventListener('click', () => {
+        startGeminiCapture(pendingCaptureText);
+      });
+
+      // Gemini prompt + JSON return
+      document.getElementById('btn-close-gemini').addEventListener('click', closeGeminiModal);
+      document.getElementById('btn-copy-gemini-prompt').addEventListener('click', async () => {
+        const prompt = document.getElementById('gemini-prompt-text').value;
+        const copied = await copyPromptText(prompt);
+        showToast(copied ? 'Gemini prompt copied' : 'Copy failed', copied ? 'success' : 'error');
+      });
+      document.getElementById('btn-open-gemini').addEventListener('click', openGeminiApp);
+      document.getElementById('btn-share-gemini-prompt').addEventListener('click', async () => {
+        const prompt = document.getElementById('gemini-prompt-text').value;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: 'VocabVault Gemini prompt', text: prompt });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        const copied = await copyPromptText(prompt);
+        showToast(copied ? 'Prompt copied. Paste it into Gemini.' : 'Share unavailable', copied ? 'success' : 'warn');
+      });
+      document.getElementById('gemini-json-input').addEventListener('input', validateGeminiJsonInput);
+      document.getElementById('btn-import-gemini-json').addEventListener('click', async () => {
+        if (pendingGeminiCards.length === 0) return;
+        try {
+          const added = await importParsedCards(pendingGeminiCards);
+          if (added > 0) {
+            closeGeminiModal();
+            showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} from Gemini`, 'success');
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('Gemini import failed', 'error');
+        }
+      });
+
       // Bulk JSON Modal
       document.getElementById('btn-close-bulk-modal').addEventListener('click', closeBulkModal);
       document.getElementById('btn-cancel-bulk').addEventListener('click', closeBulkModal);
       document.getElementById('bulk-json-input').addEventListener('input', validateBulkJson);
       document.getElementById('btn-insert-json-sample').addEventListener('click', () => {
-        const sample = [
-          { term: '不好意思', translation: 'Excuse me; sorry to bother you; embarrassed', labels: ['Daily', 'Spoken'], notes: 'bùhǎoyìsi — Everyday polite phrase' },
-          { term: '差不多', translation: 'Almost; roughly; more or less', labels: ['Daily'], notes: 'chàbuduō — 差不多准备好了 (Almost ready)' },
-          { term: '画蛇添足', translation: 'Ruin something by overdoing it', labels: ['Idioms', 'Writing'], notes: 'huàshé-tiānzú — Literally "drawing legs on a snake"' },
-          { term: '没关系', translation: 'It does not matter; never mind', labels: [], notes: 'méiguānxi — Example with 0 labels' },
-        ];
-        document.getElementById('bulk-json-input').value = JSON.stringify(sample, null, 2);
+        document.getElementById('bulk-json-input').value = JSON.stringify(schemaExampleCards(), null, 2);
         validateBulkJson();
       });
 
@@ -2152,9 +2530,7 @@
         if (!file) return;
         try {
           const text = await file.text();
-          const parsed = JSON.parse(text);
-          if (!Array.isArray(parsed)) throw new Error('File must contain a JSON array');
-          const valid = parsed.filter((c) => c && c.term && c.translation);
+          const valid = parseCardImport(text);
           const count = await CardDB.bulkAdd(valid);
           showToast(`Restored ${count} cards from file`, 'success');
           await refreshFromDB();
@@ -2201,13 +2577,14 @@
     // =========================================================================
     // 9. BOOTSTRAP & ANDROID SHARE TARGET / SHORTCUT HANDLER
     // =========================================================================
-    function handleIncomingLaunchParams() {
+    async function handleIncomingLaunchParams() {
       const params = new URLSearchParams(window.location.search);
+      const rawImport = (params.get('import') || '').trim();
       const rawShared = (params.get('add') || params.get('text') || params.get('title') || '').trim();
       const sharedUrl = (params.get('url') || '').trim();
       const action = (params.get('action') || '').trim().toLowerCase();
 
-      if (!rawShared && !action) return;
+      if (!rawImport && !rawShared && !action) return;
 
       // Strip query parameters from the address bar so reloads do not re-trigger the modal
       try {
@@ -2216,21 +2593,31 @@
         console.warn('Could not clean launch URL:', err);
       }
 
-      if (rawShared) {
-        // Remove trailing URL if Android appended the page URL to a shared selection
-        let phrase = rawShared;
-        if (sharedUrl && phrase.endsWith(sharedUrl)) {
-          phrase = phrase.slice(0, -sharedUrl.length).trim();
+      if (rawImport) {
+        try {
+          const cards = parseCardImport(rawImport);
+          const added = await importParsedCards(cards);
+          if (added > 0) showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} from Gemini`, 'success');
+        } catch (err) {
+          showToast(`Import error: ${err.message}`, 'error');
         }
-        phrase = phrase.replace(/^[“”"']+|[“”"']+$/g, '').trim();
+        return;
+      }
 
-        const hasChinese = /[\u4e00-\u9fff]/.test(phrase);
-        openCardModal(null, {
-          term: hasChinese ? phrase : '',
-          translation: hasChinese ? '' : phrase,
-          notes: '',
-          fromShare: true,
-        });
+      if (rawShared) {
+        const phrase = extractSharedPhrase(rawShared, sharedUrl);
+        if (!phrase) return;
+        if (looksLikeCardJson(phrase)) {
+          try {
+            const cards = parseCardImport(phrase);
+            const added = await importParsedCards(cards);
+            if (added > 0) showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} into IndexedDB`, 'success');
+          } catch (err) {
+            showToast(`Import error: ${err.message}`, 'error');
+          }
+          return;
+        }
+        openCaptureChooser(phrase);
         return;
       }
 
@@ -2260,9 +2647,10 @@
           navigator.storage.persist().catch(() => {});
         }
 
+        renderSchemaHints();
         await refreshFromDB();
         switchTab('study');
-        handleIncomingLaunchParams();
+        await handleIncomingLaunchParams();
       } catch (err) {
         console.error('Initialization error:', err);
         document.getElementById('header-db-dot').className = 'inline-block h-1.5 w-1.5 rounded-full bg-rose-500';
