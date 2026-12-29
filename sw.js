@@ -7,7 +7,7 @@
  * - Caches Tailwind/Google Fonts dynamically on first visit for offline styling.
  */
 
-const CACHE_NAME = 'vocabvault-shell-v6';
+const CACHE_NAME = 'vocabvault-shell-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const CORE_ASSETS = [
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
+  './pinyin-pro.js',
 ];
 
 self.addEventListener('install', (event) => {

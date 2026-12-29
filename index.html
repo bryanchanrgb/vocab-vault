@@ -24,6 +24,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
+  <!-- Local pinyin conversion so Chinese cards can show pronunciation offline -->
+  <script src="./pinyin-pro.js"></script>
+
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -272,6 +275,7 @@
                       <div id="card-back-text" class="text-4xl sm:text-5xl font-semibold tracking-wide text-zinc-950 dark:text-white break-words leading-snug">
                         —
                       </div>
+                      <p id="card-back-pinyin" class="hidden text-sm font-medium tracking-wide text-zinc-500 dark:text-zinc-400"></p>
                       <p id="card-back-notes" class="hidden mx-auto max-w-xs text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed"></p>
                     </div>
 
@@ -681,6 +685,7 @@
           <label for="field-term" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Chinese Term</label>
           <input id="field-term" type="text" required placeholder="e.g., 缘分"
             class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2.5 text-base font-medium focus:border-zinc-500 focus:outline-none" />
+          <p id="field-term-pinyin" class="mt-1.5 hidden text-xs font-medium tracking-wide text-zinc-500 dark:text-zinc-400"></p>
         </div>
 
         <div>
@@ -841,6 +846,33 @@
     };
 
     const GEMINI_APP_URL = 'https://gemini.google.com/app';
+    const pinyinCache = new Map();
+
+    function getTermPinyin(term, { toneType = 'symbol' } = {}) {
+      const text = String(term || '').trim();
+      if (!text || !/[\u4e00-\u9fff]/.test(text)) return '';
+      const cacheKey = `${toneType}:${text}`;
+      if (pinyinCache.has(cacheKey)) return pinyinCache.get(cacheKey);
+
+      let result = '';
+      try {
+        if (window.pinyinPro && typeof window.pinyinPro.pinyin === 'function') {
+          result = String(window.pinyinPro.pinyin(text, { toneType, type: 'string' }) || '').trim();
+        }
+      } catch (err) {
+        console.warn('Pinyin conversion failed:', err);
+      }
+      pinyinCache.set(cacheKey, result);
+      return result;
+    }
+
+    function renderTermPinyin(elementId, term) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const value = getTermPinyin(term);
+      el.textContent = value;
+      el.classList.toggle('hidden', !value);
+    }
 
     // =========================================================================
     // 1. PWA SERVICE WORKER REGISTRATION (Enables Android Install + Offline)
@@ -1860,6 +1892,7 @@
       // Populate Back Face (Chinese translation + optional notes)
       document.getElementById('card-back-prompt-echo').textContent = card.translation;
       document.getElementById('card-back-text').textContent = card.term;
+      renderTermPinyin('card-back-pinyin', card.term);
       document.getElementById('card-back-retry-badge').classList.toggle('hidden', s.round === 1);
 
       const notesEl = document.getElementById('card-back-notes');
@@ -1998,7 +2031,8 @@
         if (statusFilter === 'unseen' && !(c.lastDrawnAt === null || c.lastCorrect === null)) return false;
         if (statusFilter === 'correct' && c.lastCorrect !== true) return false;
         if (query) {
-          const hay = `${c.term} ${c.translation} ${cardLabels.join(' ')} ${c.notes}`.toLowerCase();
+          const tonelessPinyin = getTermPinyin(c.term, { toneType: 'none' });
+          const hay = `${c.term} ${getTermPinyin(c.term)} ${tonelessPinyin} ${tonelessPinyin.replace(/\s+/g, '')} ${c.translation} ${cardLabels.join(' ')} ${c.notes}`.toLowerCase();
           if (!hay.includes(query)) return false;
         }
         return true;
@@ -2048,6 +2082,7 @@
                   <span class="h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}"></span>
                   <span class="font-semibold text-[15px] text-zinc-950 dark:text-white truncate">${escapeHtml(c.term)}</span>
                 </div>
+                ${getTermPinyin(c.term) ? `<div class="pl-3.5 text-[11px] font-medium tracking-wide text-zinc-500 dark:text-zinc-400">${escapeHtml(getTermPinyin(c.term))}</div>` : ''}
                 <div class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed pl-3.5">${escapeHtml(c.translation)}</div>
                 ${labelChipsHtml}
                 ${c.notes ? `<div class="text-[11px] text-zinc-400 dark:text-zinc-500 line-clamp-1 pl-3.5">${escapeHtml(c.notes)}</div>` : ''}
@@ -2162,6 +2197,7 @@
       document.getElementById('modal-card-title').textContent = card ? `Edit Card #${card.id}` : 'Add Flashcard';
       document.getElementById('field-card-id').value = card ? card.id : '';
       document.getElementById('field-term').value = card ? card.term : (prefill?.term || '');
+      renderTermPinyin('field-term-pinyin', document.getElementById('field-term').value);
       document.getElementById('field-translation').value = card ? card.translation : (prefill?.translation || '');
       document.getElementById('field-label-input').value = '';
       document.getElementById('field-notes').value = card ? card.notes : (prefill?.notes || '');
@@ -2235,6 +2271,9 @@
 
       // Header quick add
       document.getElementById('btn-quick-add').addEventListener('click', () => openCardModal());
+      document.getElementById('field-term').addEventListener('input', (e) => {
+        renderTermPinyin('field-term-pinyin', e.target.value);
+      });
 
       // Bottom navigation tabs
       document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
