@@ -5,29 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>VocabVault — Local PWA Flashcards</title>
 
-  <!-- Mobile Web App / PWA Meta Tags -->
-  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#e7eef2" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0c1216" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="VocabVault" />
   <meta name="description" content="Standalone local-first Chinese flashcard memory test with transparent IndexedDB storage." />
 
-  <!-- PWA Manifest & Icon (Required for Android Install + Web Share Target) -->
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
-  <!-- Inter, Noto Sans SC (for crisp Chinese typography) & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- Local pinyin conversion so Chinese cards can show pronunciation offline -->
   <script src="./pinyin-pro.js"></script>
-
-  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -36,477 +30,1208 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Fraunces', 'Noto Sans SC', 'serif'],
             mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
         },
       },
     };
   </script>
+
+  <style>
+    :root {
+      --bg: #e7eef2;
+      --bg-deep: #d5e2e8;
+      --ink: #142027;
+      --muted: #5d6d76;
+      --faint: #7d8d96;
+      --glass: rgba(255, 255, 255, 0.58);
+      --glass-strong: rgba(255, 255, 255, 0.74);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-edge: rgba(20, 48, 58, 0.08);
+      --shadow: 0 18px 50px rgba(28, 58, 68, 0.12);
+      --shadow-soft: 0 8px 24px rgba(28, 58, 68, 0.08);
+      --accent: #1f6f78;
+      --accent-ink: #f4fbfb;
+      --rose: #c4495d;
+      --jade: #1f8a62;
+      --amber: #b7791f;
+      --orb-a: rgba(92, 176, 176, 0.42);
+      --orb-b: rgba(232, 176, 122, 0.38);
+      --orb-c: rgba(126, 156, 214, 0.28);
+      --field: rgba(255, 255, 255, 0.62);
+      --track: rgba(20, 48, 58, 0.08);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.dark {
+      --bg: #0c1216;
+      --bg-deep: #10181d;
+      --ink: #eef5f6;
+      --muted: #9aadb6;
+      --faint: #7f939c;
+      --glass: rgba(22, 32, 38, 0.62);
+      --glass-strong: rgba(24, 36, 42, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-edge: rgba(255, 255, 255, 0.06);
+      --shadow: 0 22px 60px rgba(0, 0, 0, 0.38);
+      --shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.28);
+      --accent: #7dcdc8;
+      --accent-ink: #0c1a1c;
+      --rose: #f0a0ab;
+      --jade: #7ddeb4;
+      --amber: #e2c07a;
+      --orb-a: rgba(56, 140, 142, 0.34);
+      --orb-b: rgba(176, 112, 72, 0.22);
+      --orb-c: rgba(78, 104, 168, 0.26);
+      --field: rgba(8, 14, 18, 0.42);
+      --track: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      min-height: 100%;
+      min-height: 100dvh;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: Inter, "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body.is-testing { overflow: hidden; }
+
+    .ambient {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background:
+        radial-gradient(1200px 700px at 50% -10%, rgba(255, 255, 255, 0.55), transparent 60%),
+        linear-gradient(180deg, var(--bg), var(--bg-deep));
+    }
+
+    html.dark .ambient {
+      background:
+        radial-gradient(900px 520px at 50% -8%, rgba(125, 205, 200, 0.08), transparent 58%),
+        linear-gradient(180deg, #10181d, #0b1114);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(28px);
+      opacity: 0.9;
+      animation: drift 16s var(--ease) infinite alternate;
+    }
+
+    .orb-a { width: 280px; height: 280px; left: -70px; top: 80px; background: var(--orb-a); }
+    .orb-b { width: 240px; height: 240px; right: -60px; top: 220px; background: var(--orb-b); animation-duration: 19s; animation-delay: -4s; }
+    .orb-c { width: 320px; height: 320px; left: 18%; bottom: -120px; background: var(--orb-c); animation-duration: 22s; animation-delay: -8s; }
+
+    @keyframes drift {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to { transform: translate3d(24px, -18px, 0) scale(1.08); }
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      width: min(100%, 28rem);
+      min-height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .glass {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(22px) saturate(1.35);
+      -webkit-backdrop-filter: blur(22px) saturate(1.35);
+    }
+
+    html.dark .glass {
+      box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-strong {
+      background: var(--glass-strong);
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 12px 14px 0;
+      padding: 10px 12px 10px 16px;
+      border-radius: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: Fraunces, "Noto Sans SC", serif;
+      font-size: 1.15rem;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-edge);
+      background: var(--field);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--jade);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--jade) 18%, transparent);
+    }
+
+    .icon-btn, .install-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 180ms var(--ease), background 180ms ease, color 180ms ease;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+    }
+
+    .icon-btn:hover, .install-btn:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+    .icon-btn:active, .install-btn:active, .btn:active, .nav-tab-btn:active { transform: scale(0.96); }
+
+    .install-btn {
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--glass-edge);
+      background: var(--field);
+    }
+
+    .app-main {
+      flex: 1;
+      padding: 18px 16px 140px;
+    }
+
+    .view {
+      animation: rise 420ms var(--ease);
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .setup-stack {
+      min-height: calc(100dvh - 190px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .setup-hero {
+      border-radius: 28px;
+      padding: 22px 18px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .setup-hero h2 {
+      margin: 0;
+      font-family: Fraunces, "Noto Sans SC", serif;
+      font-size: 2rem;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+
+    .setup-copy {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 16px 0;
+    }
+
+    .stat-chip {
+      border-radius: 16px;
+      padding: 10px 8px;
+      text-align: center;
+      background: var(--field);
+      border: 1px solid var(--glass-edge);
+    }
+
+    .stat-chip span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .stat-chip strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 1.15rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn {
+      border: 0;
+      cursor: pointer;
+      font: inherit;
+      transition: transform 180ms var(--ease), background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+    }
+
+    .btn-primary {
+      width: 100%;
+      border-radius: 18px;
+      padding: 15px 16px;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, white), var(--accent));
+      color: var(--accent-ink);
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+
+    .btn-primary:hover { filter: brightness(1.04); }
+    .btn-primary:disabled { opacity: 0.4; pointer-events: none; box-shadow: none; }
+
+    .btn-ghost {
+      width: 100%;
+      border-radius: 16px;
+      padding: 12px 14px;
+      background: var(--field);
+      color: var(--ink);
+      border: 1px solid var(--glass-edge);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .btn-ghost:hover { background: color-mix(in srgb, var(--glass-strong) 80%, white); }
+
+    .btn-quiet {
+      width: 100%;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px;
+    }
+
+    .btn-danger {
+      background: #c4495d;
+      color: white;
+      border-radius: 14px;
+      padding: 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    details.customize {
+      border-radius: 22px;
+      padding: 12px 14px;
+    }
+
+    details.customize summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      list-style: none;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    details.customize summary::-webkit-details-marker { display: none; }
+    details.customize[open] summary svg { transform: rotate(180deg); }
+    details.customize summary svg { transition: transform 220ms var(--ease); color: var(--faint); }
+
+    .customize-body {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--glass-edge);
+      display: grid;
+      gap: 16px;
+    }
+
+    .field-label, .hint {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pill-row, .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .label-pill, .chip {
+      border-radius: 999px;
+      border: 1px solid var(--glass-edge);
+      background: var(--field);
+      color: var(--muted);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform 160ms var(--ease), background 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .label-pill.is-active, .chip.is-active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 16px;
+      background: var(--track);
+    }
+
+    .draw-preset-btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 8px 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 180ms var(--ease), color 180ms ease, transform 180ms var(--ease), box-shadow 180ms ease;
+    }
+
+    .draw-preset-btn.is-active {
+      background: var(--glass-strong);
+      color: var(--ink);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .field, .area, select.field {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--glass-edge);
+      background: var(--field);
+      color: var(--ink);
+      padding: 10px 12px;
+      font: inherit;
+      outline: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .field:focus, .area:focus {
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .toggle-row strong { display: block; font-size: 12px; }
+    .toggle-row span { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+
+    /* Full-screen test: fixed to the viewport and free of the study section's sibling margin. */
+    .test-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      width: 100%;
+      height: 100dvh;
+      margin: 0 !important;
+      display: none;
+      background:
+        radial-gradient(700px 420px at 20% 0%, var(--orb-a), transparent 55%),
+        radial-gradient(640px 380px at 100% 20%, var(--orb-b), transparent 50%),
+        linear-gradient(180deg, var(--bg), var(--bg-deep));
+    }
+
+    .test-overlay.is-open,
+    .test-overlay:not(.hidden) { display: flex; }
+
+    .test-shell {
+      width: min(100%, 36rem);
+      height: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        16px
+        max(12px, env(safe-area-inset-bottom));
+    }
+
+    .test-top { flex: 0 0 auto; display: grid; gap: 10px; }
+
+    .exit-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px 6px 2px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .test-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      height: 6px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--track);
+    }
+
+    #session-progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, white));
+      transition: width 360ms var(--ease);
+    }
+
+    #flashcard-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      user-select: none;
+      touch-action: pan-y;
+    }
+
+    #flashcard-drag-layer {
+      width: 100%;
+      height: 100%;
+      perspective: 1400px;
+    }
+
+    #flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      transition: transform 560ms var(--ease);
+    }
+
+    #flashcard-inner.is-flipped { transform: rotateY(180deg); }
+    #flashcard-inner.is-snapping { transition: none; }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 22px 20px;
+      border-radius: 32px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+    }
+
+    .card-back { transform: rotateY(180deg); }
+
+    .card-face::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), transparent 42%);
+      pointer-events: none;
+    }
+
+    html.dark .card-face::before {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 46%);
+    }
+
+    .card-kicker {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-prompt {
+      position: relative;
+      margin: auto 0;
+      text-align: center;
+      padding: 8px 4px;
+    }
+
+    #card-front-text {
+      font-family: Fraunces, "Noto Sans SC", serif;
+      font-size: clamp(1.55rem, 6vw, 2rem);
+      line-height: 1.25;
+      letter-spacing: -0.03em;
+      font-weight: 650;
+    }
+
+    #card-back-text {
+      font-size: clamp(2.2rem, 10vw, 3rem);
+      line-height: 1.2;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+    }
+
+    #card-back-face.is-answer-hidden .card-answer {
+      opacity: 0;
+    }
+
+    .swipe-pill {
+      position: absolute;
+      top: 16px;
+      z-index: 3;
+      border-radius: 999px;
+      padding: 6px 12px;
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 100ms linear;
+    }
+
+    #swipe-pill-forgot { left: 14px; background: #c4495d; }
+    #swipe-pill-remembered { right: 14px; background: #1f8a62; }
+
+    .test-actions { flex: 0 0 auto; display: grid; gap: 8px; }
+
+    .flip-hint {
+      margin: 0;
+      text-align: center;
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    .grade-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .grade-btn {
+      border-radius: 20px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+
+    .grade-btn strong { display: block; font-size: 14px; }
+    .grade-btn span { display: block; margin-top: 2px; color: var(--faint); font-size: 11px; }
+    #btn-mark-forgot strong { color: var(--rose); }
+    #btn-mark-remembered strong { color: var(--jade); }
+
+    .center-stage {
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+
+    .panel {
+      width: min(100%, 36rem);
+      border-radius: 28px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel h2, .summary-card h2 {
+      margin: 0;
+      font-family: Fraunces, "Noto Sans SC", serif;
+      font-size: 1.45rem;
+      letter-spacing: -0.03em;
+    }
+
+    .summary-card {
+      border-radius: 28px;
+      padding: 24px 18px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin: 18px 0;
+      border-radius: 18px;
+      background: var(--field);
+      border: 1px solid var(--glass-edge);
+      overflow: hidden;
+    }
+
+    .summary-grid div { padding: 12px 6px; }
+    .summary-grid div + div { border-left: 1px solid var(--glass-edge); }
+    .summary-grid span { display: block; color: var(--muted); font-size: 11px; }
+    .summary-grid strong { display: block; margin-top: 3px; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+    .stack { display: grid; gap: 14px; }
+
+    .stats-board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-radius: 22px;
+      overflow: hidden;
+    }
+
+    .stats-board > div { padding: 14px 8px; text-align: center; }
+    .stats-board > div + div { border-left: 1px solid var(--glass-edge); }
+    .stats-board .caption {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+    }
+
+    .stats-board strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 1.3rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot { width: 6px; height: 6px; border-radius: 999px; }
+    .dot-missed { background: #c4495d; }
+    .dot-new { background: #8aa0a8; }
+    .dot-known { background: #1f8a62; }
+
+    .action-row { display: flex; gap: 8px; }
+    .action-row .btn { flex: 1; width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 12px; border-radius: 16px; font-size: 12px; font-weight: 700; }
+
+    .search-wrap { position: relative; }
+    .search-wrap svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--faint);
+      width: 16px;
+      height: 16px;
+    }
+    .search-wrap .field { padding-left: 36px; }
+
+    .filter-row { display: flex; align-items: center; gap: 8px; }
+    .filter-row select { width: auto; padding: 7px 10px; font-size: 12px; font-weight: 650; }
+    #manage-count-label { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+    .card-list { border-radius: 24px; overflow: hidden; }
+
+    .vocab-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px;
+      transition: background 180ms ease;
+    }
+
+    .vocab-row + .vocab-row { border-top: 1px solid var(--glass-edge); }
+    .vocab-row:hover { background: color-mix(in srgb, white 28%, transparent); }
+    html.dark .vocab-row:hover { background: rgba(255, 255, 255, 0.04); }
+
+    .term { font-size: 16px; font-weight: 700; }
+    .pinyin { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: 0.03em; }
+    .meaning { color: var(--ink); font-size: 12px; line-height: 1.45; opacity: 0.82; }
+    .meta-line { color: var(--faint); font-size: 10px; font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+    .db-panel { border-radius: 24px; padding: 16px; }
+    .db-panel h2, .db-panel h3 { margin: 0; }
+    .db-panel h2 { font-size: 15px; }
+    .db-panel h3 { color: var(--muted); font-size: 12px; font-weight: 650; }
+
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric {
+      border-radius: 16px;
+      padding: 12px;
+      background: var(--field);
+      border: 1px solid var(--glass-edge);
+    }
+    .metric span { color: var(--muted); font-size: 11px; }
+    .metric strong { display: block; margin-top: 4px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+
+    pre.raw {
+      max-height: 16rem;
+      overflow: auto;
+      margin: 0;
+      border-radius: 16px;
+      padding: 14px;
+      background: rgba(8, 12, 16, 0.88);
+      color: #d5e2e6;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .app-nav {
+      position: fixed;
+      left: 50%;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 30;
+      width: min(calc(100% - 28px), 26rem);
+      transform: translateX(-50%);
+      border-radius: 22px;
+      padding: 6px;
+    }
+
+    .nav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+
+    .nav-tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      border-radius: 16px;
+      padding: 8px 4px 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 200ms var(--ease), color 200ms ease, transform 180ms var(--ease);
+    }
+
+    .nav-tab-btn.is-active {
+      color: var(--ink);
+      background: var(--field);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+      background: rgba(10, 18, 22, 0.38);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .modal.is-open, .modal:not(.hidden) { display: flex; }
+    .modal.hidden { display: none !important; }
+
+    @media (min-width: 640px) {
+      .modal { align-items: center; padding: 16px; }
+      .modal-sheet { border-radius: 28px !important; }
+    }
+
+    .modal-sheet {
+      width: min(100%, 28rem);
+      max-height: 92dvh;
+      overflow: auto;
+      border-radius: 28px 28px 0 0;
+      padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+      animation: sheet-up 380ms var(--ease);
+    }
+
+    .modal-sheet.narrow { width: min(100% - 32px, 22rem); border-radius: 24px; }
+
+    @keyframes sheet-up {
+      from { opacity: 0; transform: translateY(18px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h3 { margin: 0; font-size: 1.05rem; letter-spacing: -0.02em; }
+    .modal-head p, .quiet { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+    .choice {
+      width: 100%;
+      text-align: left;
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .choice strong { display: block; font-size: 14px; }
+    .choice span { display: block; margin-top: 3px; font-size: 12px; opacity: 0.75; }
+
+    .form-stack { display: grid; gap: 12px; }
+    .form-stack label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 650; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    #toast-container {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      width: min(90%, 22rem);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      border-radius: 999px;
+      padding: 9px 14px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 650;
+      box-shadow: var(--shadow-soft);
+      animation: rise 280ms var(--ease);
+    }
+
+    .empty-state { padding: 36px 16px; text-align: center; }
+    .empty-state p { margin: 0; }
+    .empty-state p + p { margin-top: 4px; color: var(--faint); font-size: 12px; }
+
+    .status-ok { color: var(--jade); }
+    .status-warn { color: var(--amber); }
+    .status-bad { color: var(--rose); }
+    .quiet-ok { color: var(--jade); font-weight: 700; }
+    .quiet-bad { color: var(--rose); font-weight: 650; }
+
+    .toast-info { background: var(--ink); color: var(--bg); }
+    .toast-success { background: #1f8a62; color: white; }
+    .toast-error { background: #c4495d; color: white; }
+    .toast-warn { background: #b7791f; color: white; }
+
+    .mini-chip, .label-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      padding: 3px 8px;
+      background: var(--field);
+      border: 1px solid var(--glass-edge);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 650;
+    }
+
+    .label-chip.is-on {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+
+    .row-actions { display: flex; gap: 4px; }
+    .row-actions .icon-btn { width: 32px; height: 32px; color: var(--faint); }
+
+    .hidden { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
 </head>
 
-<body class="min-h-[100dvh] bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 font-sans selection:bg-zinc-900/10 dark:selection:bg-white/15 overflow-x-hidden">
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+  </div>
 
-  <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm pointer-events-none flex flex-col gap-2"></div>
+  <div id="toast-container"></div>
 
-  <!-- Main Mobile-Optimized App Shell -->
-  <div class="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-zinc-50 dark:bg-zinc-950 sm:border-x sm:border-zinc-200/70 sm:dark:border-zinc-800/70">
-
-    <!-- Minimal Frosted Header -->
-    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200/60 dark:border-zinc-800/70 bg-zinc-50/85 dark:bg-zinc-950/85 px-5 py-3.5 backdrop-blur-xl">
-      <div class="flex items-center gap-2.5">
-        <h1 class="text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">VocabVault</h1>
-        <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-          <span id="header-db-dot" class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-          <span id="header-db-status" class="tabular-nums">Local</span>
+  <div class="app-shell">
+    <header class="app-header glass">
+      <div class="brand">
+        <h1>VocabVault</h1>
+        <span class="status-pill">
+          <span id="header-db-dot" class="status-dot"></span>
+          <span id="header-db-status">Local</span>
         </span>
       </div>
 
-      <div class="flex items-center gap-1">
-        <button id="btn-install-app" type="button" title="Install VocabVault"
-          class="hidden rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 transition">
-          Install
-        </button>
-
-        <!-- Quick Add Card Button -->
-        <button id="btn-quick-add" type="button" title="Add New Card"
-          class="flex h-9 w-9 items-center justify-center rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/80 active:scale-95 transition">
-          <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <div class="brand">
+        <button id="btn-install-app" type="button" title="Install VocabVault" class="install-btn hidden">Install</button>
+        <button id="btn-quick-add" type="button" title="Add New Card" class="icon-btn">
+          <svg class="h-[18px] w-[18px]" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
         </button>
-
-        <!-- Theme Toggle Button -->
-        <button id="btn-theme-toggle" type="button" title="Toggle Dark/Light Theme"
-          class="flex h-9 w-9 items-center justify-center rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/80 active:scale-95 transition">
-          <svg id="icon-sun" class="hidden h-[17px] w-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+        <button id="btn-theme-toggle" type="button" title="Toggle Dark/Light Theme" class="icon-btn">
+          <svg id="icon-sun" class="hidden" width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
           </svg>
-          <svg id="icon-moon" class="h-[17px] w-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+          <svg id="icon-moon" width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
             <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
           </svg>
         </button>
       </div>
     </header>
 
-    <!-- Main Scrollable Content Area -->
-    <main class="flex-1 px-5 pt-6 pb-32">
+    <main class="app-main">
+      <section id="view-study" class="view">
+        <div id="study-setup" class="setup-stack">
+          <div class="setup-hero glass glass-strong">
+            <p class="eyebrow">Memory test</p>
+            <h2 id="setup-deck-title">Your deck is ready</h2>
+            <p class="setup-copy" id="setup-deck-copy">Missed cards are drawn first, then new cards, then the ones you already know.</p>
+            <div class="stat-row">
+              <div class="stat-chip"><span>Missed</span><strong id="setup-stat-missed">0</strong></div>
+              <div class="stat-chip"><span>New</span><strong id="setup-stat-unseen">0</strong></div>
+              <div class="stat-chip"><span>Known</span><strong id="setup-stat-correct">0</strong></div>
+            </div>
+            <button id="btn-start-session" type="button" class="btn btn-primary">Start</button>
+          </div>
 
-      <!-- ================================================================= -->
-      <!-- VIEW 1: STUDY (SETUP, ACTIVE TEST LOOP, ROUND TRANSITION, SUMMARY) -->
-      <!-- ================================================================= -->
-      <section id="view-study" class="space-y-6">
-
-        <!-- 1A. Session Setup Screen -->
-        <div id="study-setup" class="flex min-h-[58dvh] flex-col justify-center space-y-4">
-          <button id="btn-start-session" type="button"
-            class="w-full rounded-2xl bg-zinc-900 px-5 py-4 text-base font-semibold text-white transition hover:bg-zinc-800 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-35 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">
-            Start
-          </button>
-
-          <details class="group rounded-2xl border border-zinc-200/70 bg-white/80 px-4 py-3 dark:border-zinc-800/80 dark:bg-zinc-900/50">
-            <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-zinc-600 select-none dark:text-zinc-300">
+          <details class="customize glass group">
+            <summary>
               <span>Customize</span>
-              <svg class="h-4 w-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
               </svg>
             </summary>
-            <div class="mt-3.5 space-y-5 border-t border-zinc-100 pt-3.5 dark:border-zinc-800/80">
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Labels</label>
-                  <span id="setup-available-hint" class="text-xs tabular-nums text-zinc-400 dark:text-zinc-500">0 cards</span>
+            <div class="customize-body">
+              <div>
+                <div class="row-between" style="margin-bottom: 8px;">
+                  <label class="field-label">Labels</label>
+                  <span id="setup-available-hint" class="hint">0 cards</span>
                 </div>
-                <div id="setup-label-pills" class="flex flex-wrap gap-1.5"></div>
+                <div id="setup-label-pills" class="pill-row"></div>
               </div>
 
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Draw Count</label>
-                  <input id="input-custom-draw" type="number" min="1" max="500" placeholder="Custom"
-                    class="w-20 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-1 text-right text-xs font-medium tabular-nums placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950/60 dark:focus:border-zinc-600" />
+              <div>
+                <div class="row-between" style="margin-bottom: 8px;">
+                  <label class="field-label">Draw Count</label>
+                  <input id="input-custom-draw" type="number" min="1" max="500" placeholder="Custom" class="field" style="width: 5.5rem; text-align: right; padding: 6px 8px; font-size: 12px;" />
                 </div>
-                <div class="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-100/90 p-1 dark:bg-zinc-800/70" id="draw-count-presets">
-                  <button type="button" data-count="5" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold tabular-nums transition active:scale-[0.98]">5</button>
-                  <button type="button" data-count="10" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold tabular-nums transition active:scale-[0.98]">10</button>
-                  <button type="button" data-count="20" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold tabular-nums transition active:scale-[0.98]">20</button>
-                  <button type="button" data-count="all" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold transition active:scale-[0.98]">All</button>
+                <div class="seg" id="draw-count-presets">
+                  <button type="button" data-count="5" class="draw-preset-btn">5</button>
+                  <button type="button" data-count="10" class="draw-preset-btn">10</button>
+                  <button type="button" data-count="20" class="draw-preset-btn">20</button>
+                  <button type="button" data-count="all" class="draw-preset-btn">All</button>
                 </div>
               </div>
 
-              <label class="flex cursor-pointer items-center justify-between gap-3">
+              <label class="toggle-row">
                 <div>
-                  <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Keep a miss after retry</div>
-                  <div class="text-[11px] text-zinc-500 dark:text-zinc-400">A card missed on the first try stays marked missed.</div>
+                  <strong>Keep a miss after retry</strong>
+                  <span>A card missed on the first try stays marked missed.</span>
                 </div>
-                <input id="toggle-preserve-miss" type="checkbox" checked class="h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100" />
+                <input id="toggle-preserve-miss" type="checkbox" checked />
               </label>
             </div>
           </details>
         </div>
 
-        <!-- 1B. Active Flashcard Test Loop (Full-Screen Overlay) -->
-        <div id="study-active" class="hidden fixed inset-0 z-40 bg-zinc-50 dark:bg-zinc-950">
-          <div class="mx-auto flex h-[100dvh] w-full max-w-md flex-col justify-between gap-5 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-
-            <div class="shrink-0 space-y-3">
-              <div class="flex items-center justify-between">
-                <button id="btn-exit-session" type="button"
-                  class="-ml-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                  </svg>
-                  <span>Exit</span>
-                </button>
-
-                <div class="flex items-center gap-2 text-xs font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
-                  <span id="badge-round">Round 1</span>
-                  <span class="text-zinc-300 dark:text-zinc-700">·</span>
-                  <span id="badge-remaining">0 left</span>
-                  <span id="badge-forgotten" class="text-rose-600 dark:text-rose-400">0 missed</span>
-                </div>
-              </div>
-
-              <div class="h-1 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800">
-                <div id="session-progress-bar" class="h-full rounded-full bg-zinc-900 dark:bg-zinc-100" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div id="flashcard-stage" class="relative flex min-h-0 w-full flex-1 select-none items-stretch justify-center touch-pan-y">
-              <div id="swipe-pill-forgot" class="pointer-events-none absolute left-3 top-4 z-20 rounded-full bg-rose-600 px-3 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-100">
-                Forgot
-              </div>
-              <div id="swipe-pill-remembered" class="pointer-events-none absolute right-3 top-4 z-20 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-100">
-                Remembered
-              </div>
-
-              <div id="flashcard-drag-layer" class="h-full w-full [perspective:1200px] will-change-transform">
-                <div id="flashcard-inner"
-                  class="relative h-full w-full cursor-pointer transition-transform duration-300 ease-out [transform-style:preserve-3d]">
-
-                  <div class="absolute inset-0 flex flex-col rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-sm [backface-visibility:hidden] dark:border-zinc-800 dark:bg-zinc-900">
-                    <div class="flex items-start justify-between gap-2">
-                      <div id="card-front-labels" class="flex flex-wrap gap-1"></div>
-                      <span id="card-front-meta" class="shrink-0 text-[11px] font-medium">Status</span>
-                    </div>
-
-                    <div class="my-auto px-1 text-center">
-                      <div id="card-front-text" class="break-words text-[1.7rem] font-semibold leading-snug tracking-tight text-zinc-950 dark:text-white">
-                        —
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="absolute inset-0 flex flex-col rounded-3xl border border-zinc-300 bg-white p-6 shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)] dark:border-zinc-700 dark:bg-zinc-900">
-                    <div class="flex items-center justify-between gap-2">
-                      <span id="card-back-prompt-echo" class="truncate text-xs font-medium text-zinc-400 dark:text-zinc-500">English</span>
-                      <span id="card-back-retry-badge" class="hidden rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Redraw</span>
-                    </div>
-
-                    <div class="my-auto space-y-3 px-1 text-center">
-                      <div id="card-back-text" class="break-words text-4xl font-semibold leading-snug tracking-wide text-zinc-950 dark:text-white">
-                        —
-                      </div>
-                      <p id="card-back-pinyin" class="hidden text-sm font-medium tracking-wide text-zinc-500 dark:text-zinc-400"></p>
-                      <p id="card-back-notes" class="mx-auto hidden max-w-xs text-xs leading-relaxed text-zinc-500 dark:text-zinc-400"></p>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-            </div>
-
-            <!-- Always-Available Grading Controls Below Card -->
-            <div class="shrink-0 space-y-2">
-              <p class="text-center text-[11px] text-zinc-400 dark:text-zinc-500">Tap the card to flip</p>
-              <div id="grading-buttons" class="grid grid-cols-2 gap-3">
-                <button id="btn-mark-forgot" type="button"
-                  class="flex flex-col items-center justify-center rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-3.5 px-3 hover:border-rose-300 dark:hover:border-rose-800 hover:bg-rose-50/50 dark:hover:bg-rose-950/30 active:scale-[0.98] transition">
-                  <span class="text-sm font-semibold text-rose-600 dark:text-rose-400">Forgot</span>
-                  <span class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">Redraw later</span>
-                </button>
-
-                <button id="btn-mark-remembered" type="button"
-                  class="flex flex-col items-center justify-center rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-3.5 px-3 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 active:scale-[0.98] transition">
-                  <span class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">Remembered</span>
-                  <span class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">Clear card</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 1C. Forgotten Pile Redraw Transition Card (Full-Screen Overlay) -->
-        <div id="study-round-transition" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 px-5">
-          <div class="w-full max-w-md rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 text-center shadow-xs space-y-5">
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </div>
-            <div>
-              <h2 id="transition-title" class="text-lg font-semibold tracking-tight">Round 1 Complete</h2>
-              <p id="transition-desc" class="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
-                3 cards in your forgotten pile.
-              </p>
-            </div>
-            <div id="transition-missed-preview" class="flex flex-wrap justify-center gap-1.5"></div>
-            <div class="pt-2 flex flex-col gap-2">
-              <button id="btn-start-redraw" type="button"
-                class="w-full rounded-2xl bg-zinc-900 dark:bg-zinc-100 py-3.5 text-sm font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
-                Redraw Forgotten Pile
-              </button>
-              <button id="btn-stop-early" type="button"
-                class="w-full rounded-2xl py-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 transition">
-                Stop &amp; Return
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 1D. Session Complete Summary -->
-        <div id="study-complete" class="hidden rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 text-center shadow-xs space-y-6">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div id="study-complete" class="hidden summary-card glass glass-strong">
+          <div class="stat-chip" style="width: 48px; height: 48px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 999px; color: var(--jade);">
+            <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <div>
-            <h2 class="text-lg font-semibold tracking-tight">Session Cleared</h2>
-            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Updated draw timestamps in IndexedDB. Loop state discarded.
-            </p>
+          <h2>Session Cleared</h2>
+          <p class="setup-copy">Draw history is saved on this device. The round itself is finished.</p>
+          <div class="summary-grid">
+            <div><span>Drawn</span><strong id="summary-total">0</strong></div>
+            <div><span>1st Try</span><strong id="summary-accuracy">100%</strong></div>
+            <div><span>Rounds</span><strong id="summary-rounds">1</strong></div>
           </div>
-
-          <div class="grid grid-cols-3 divide-x divide-zinc-200/70 dark:divide-zinc-800 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 py-3">
-            <div>
-              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Drawn</div>
-              <div id="summary-total" class="mt-0.5 text-lg font-semibold tabular-nums">0</div>
-            </div>
-            <div>
-              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">1st Try</div>
-              <div id="summary-accuracy" class="mt-0.5 text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">100%</div>
-            </div>
-            <div>
-              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Rounds</div>
-              <div id="summary-rounds" class="mt-0.5 text-lg font-semibold tabular-nums">1</div>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2.5">
-            <button id="btn-draw-next-batch" type="button"
-              class="w-full rounded-2xl bg-zinc-900 dark:bg-zinc-100 py-3.5 text-sm font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
-              Draw Next Batch
-            </button>
-            <button id="btn-back-to-setup" type="button"
-              class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 py-3 text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 active:scale-[0.98] transition">
-              Back to Setup
-            </button>
+          <div class="stack">
+            <button id="btn-draw-next-batch" type="button" class="btn btn-primary">Draw Next Batch</button>
+            <button id="btn-back-to-setup" type="button" class="btn btn-ghost">Back to Setup</button>
           </div>
         </div>
       </section>
 
-      <!-- ================================================================= -->
-      <!-- VIEW 2: MANAGE CARDS (SEARCH, ADD, EDIT, DELETE, BULK JSON PASTE) -->
-      <!-- ================================================================= -->
-      <section id="view-manage" class="hidden space-y-5">
-
-        <div class="grid grid-cols-3 divide-x divide-zinc-200/70 rounded-2xl border border-zinc-200/70 bg-white py-3.5 dark:divide-zinc-800/80 dark:border-zinc-800/80 dark:bg-zinc-900/70">
-          <div class="px-3 text-center">
-            <div class="flex items-center justify-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
-              <span>Missed</span>
-            </div>
-            <div id="stat-missed" class="mt-1 text-xl font-semibold tabular-nums tracking-tight text-zinc-900 dark:text-zinc-50">0</div>
+      <section id="view-manage" class="hidden view stack">
+        <div class="stats-board glass">
+          <div>
+            <div class="caption"><span class="dot dot-missed"></span><span>Missed</span></div>
+            <strong id="stat-missed">0</strong>
           </div>
-          <div class="px-3 text-center">
-            <div class="flex items-center justify-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span class="h-1.5 w-1.5 rounded-full bg-zinc-400 dark:bg-zinc-500"></span>
-              <span>New</span>
-            </div>
-            <div id="stat-unseen" class="mt-1 text-xl font-semibold tabular-nums tracking-tight text-zinc-900 dark:text-zinc-50">0</div>
+          <div>
+            <div class="caption"><span class="dot dot-new"></span><span>New</span></div>
+            <strong id="stat-unseen">0</strong>
           </div>
-          <div class="px-3 text-center">
-            <div class="flex items-center justify-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-              <span>Known</span>
-            </div>
-            <div id="stat-correct" class="mt-1 text-xl font-semibold tabular-nums tracking-tight text-zinc-900 dark:text-zinc-50">0</div>
+          <div>
+            <div class="caption"><span class="dot dot-known"></span><span>Known</span></div>
+            <strong id="stat-correct">0</strong>
           </div>
         </div>
 
-        <!-- Minimal Action Row -->
-        <div class="flex items-center gap-2">
-          <button id="btn-open-add-modal" type="button"
-            class="flex-1 flex items-center justify-center gap-1.5 rounded-2xl bg-zinc-900 dark:bg-zinc-100 px-3.5 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
-            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <div class="action-row">
+          <button id="btn-open-add-modal" type="button" class="btn btn-primary">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
             <span>Add Card</span>
           </button>
-
-          <button id="btn-open-bulk-modal" type="button"
-            class="flex-1 flex items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 active:scale-[0.98] transition">
-            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <button id="btn-open-bulk-modal" type="button" class="btn btn-ghost">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
             </svg>
             <span>Bulk JSON</span>
           </button>
         </div>
 
-        <!-- Search & Clean Filter Bar -->
-        <div class="space-y-2.5">
-          <div class="relative">
-            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+        <div class="stack" style="gap: 10px;">
+          <div class="search-wrap">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input id="manage-search" type="search" placeholder="Search Chinese, pinyin, or meaning..."
-              class="w-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-10 pr-4 py-2.5 text-sm placeholder:text-zinc-400 focus:border-zinc-400 dark:focus:border-zinc-600 focus:outline-none" />
+            <input id="manage-search" type="search" placeholder="Search Chinese, pinyin, or meaning..." class="field" />
           </div>
-
-          <div class="flex items-center gap-2">
-            <select id="manage-filter-status"
-              class="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 focus:border-zinc-400 focus:outline-none">
+          <div class="filter-row">
+            <select id="manage-filter-status" class="field">
               <option value="all">All Status</option>
               <option value="missed">Missed</option>
               <option value="unseen">New</option>
               <option value="correct">Known</option>
             </select>
-
-            <select id="manage-filter-label"
-              class="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 focus:border-zinc-400 focus:outline-none">
+            <select id="manage-filter-label" class="field">
               <option value="all">All Labels</option>
             </select>
-
-            <span id="manage-count-label" class="ml-auto shrink-0 text-xs tabular-nums text-zinc-400 dark:text-zinc-500">0</span>
+            <span id="manage-count-label">0</span>
           </div>
         </div>
 
-        <!-- Cards List Container -->
-        <div id="manage-card-list" class="divide-y divide-zinc-200/70 dark:divide-zinc-800/80 rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 overflow-hidden">
-          <!-- Populated dynamically -->
-        </div>
+        <div id="manage-card-list" class="card-list glass"></div>
       </section>
 
-      <!-- ================================================================= -->
-      <!-- VIEW 3: DB INSPECTOR (FULL TRANSPARENCY FOR USER-MAINTAINER)       -->
-      <!-- ================================================================= -->
-      <section id="view-db" class="hidden space-y-5">
-
-        <!-- Storage & Engine Telemetry -->
-        <div class="rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
-          <div class="flex items-center justify-between">
+      <section id="view-db" class="hidden view stack">
+        <div class="db-panel glass stack">
+          <div class="row-between">
             <div>
-              <h2 class="text-sm font-semibold">IndexedDB Inspector</h2>
-              <p id="db-schema-label" class="text-[11px] font-mono text-zinc-400 dark:text-zinc-500">VocabVaultDB (v2) · cards</p>
+              <h2>IndexedDB Inspector</h2>
+              <p id="db-schema-label" class="quiet" style="font-family: 'JetBrains Mono', monospace;">VocabVaultDB (v2) · cards</p>
             </div>
-            <span id="db-persist-badge" class="rounded-full border border-zinc-200 dark:border-zinc-700 px-2.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">Checking</span>
+            <span id="db-persist-badge" class="status-pill">Checking</span>
           </div>
-
-          <div class="grid grid-cols-2 gap-3 text-xs">
-            <div class="rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 p-3.5">
-              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Records</div>
-              <div id="db-stat-count" class="mt-1 text-base font-semibold font-mono tabular-nums">0</div>
-            </div>
-            <div class="rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 p-3.5">
-              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Storage Used</div>
-              <div id="db-stat-usage" class="mt-1 text-base font-semibold font-mono tabular-nums">—</div>
-            </div>
+          <div class="metric-grid">
+            <div class="metric"><span>Records</span><strong id="db-stat-count">0</strong></div>
+            <div class="metric"><span>Storage Used</span><strong id="db-stat-usage">—</strong></div>
           </div>
-
-          <button id="btn-request-persist" type="button"
-            class="w-full rounded-xl border border-zinc-200/80 dark:border-zinc-800 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 active:scale-[0.99] transition">
-            Request Persistent Storage
-          </button>
+          <button id="btn-request-persist" type="button" class="btn btn-ghost">Request Persistent Storage</button>
         </div>
 
-        <!-- Backup & Portability -->
-        <div class="rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 space-y-3">
-          <h3 class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Backup &amp; Restore</h3>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btn-export-json" type="button"
-              class="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 px-3 text-xs font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Download JSON</span>
-            </button>
-
-            <button id="btn-copy-json" type="button"
-              class="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 py-2.5 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 active:scale-[0.98] transition">
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-              <span>Copy JSON</span>
-            </button>
+        <div class="db-panel glass stack">
+          <h3>Backup &amp; Restore</h3>
+          <div class="action-row">
+            <button id="btn-export-json" type="button" class="btn btn-primary">Download JSON</button>
+            <button id="btn-copy-json" type="button" class="btn btn-ghost">Copy JSON</button>
           </div>
-
-          <label class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 py-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition">
-            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-            </svg>
+          <label class="btn btn-ghost" style="border-style: dashed; cursor: pointer;">
             <span>Import Backup .json</span>
             <input id="input-import-file" type="file" accept=".json,application/json" class="hidden" />
           </label>
         </div>
 
-        <!-- Live Raw DB Inspector -->
-        <div class="rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Raw Store Snapshot</h3>
-            <span id="db-raw-bytes" class="font-mono text-[11px] text-zinc-400">0 B</span>
+        <div class="db-panel glass stack">
+          <div class="row-between">
+            <h3>Raw Store Snapshot</h3>
+            <span id="db-raw-bytes" class="hint">0 B</span>
           </div>
-          <pre id="db-raw-viewer" class="max-h-64 overflow-auto rounded-2xl bg-zinc-950 p-4 font-mono text-[11px] leading-relaxed text-zinc-300 select-all"></pre>
+          <pre id="db-raw-viewer" class="raw"></pre>
         </div>
 
-        <!-- Maintenance Actions (Collapsed by Default to Reduce Visual Clutter) -->
-        <details class="group rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 px-5 py-4">
-          <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 select-none">
+        <details class="db-panel glass">
+          <summary class="row-between" style="cursor: pointer; list-style: none; font-size: 13px; font-weight: 650;">
             <span>Maintenance &amp; Reset</span>
-            <svg class="h-4 w-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
+            <span class="hint">Open</span>
           </summary>
-          <div class="mt-4 space-y-2 border-t border-zinc-100 dark:border-zinc-800 pt-4">
-            <button id="btn-seed-demo" type="button"
-              class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 transition">
-              Append Chinese Starter Pack (6 Cards)
-            </button>
-            <button id="btn-reset-history" type="button"
-              class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 transition">
-              Reset Draw Dates &amp; Correctness
-            </button>
-            <button id="btn-wipe-db" type="button"
-              class="w-full rounded-xl border border-rose-200 dark:border-rose-900/70 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
-              Wipe All Cards from IndexedDB
-            </button>
+          <div class="stack" style="margin-top: 12px;">
+            <button id="btn-seed-demo" type="button" class="btn btn-ghost">Append Chinese Starter Pack (6 Cards)</button>
+            <button id="btn-reset-history" type="button" class="btn btn-ghost" style="color: var(--amber);">Reset Draw Dates &amp; Correctness</button>
+            <button id="btn-wipe-db" type="button" class="btn btn-ghost" style="color: var(--rose);">Wipe All Cards from IndexedDB</button>
           </div>
         </details>
       </section>
     </main>
 
-    <!-- Minimal Airy Bottom Navigation Bar -->
-    <nav class="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/90 dark:bg-zinc-950/90 backdrop-blur-xl px-6 py-2">
-      <div class="grid grid-cols-3 gap-2">
-        <button type="button" data-tab="study"
-          class="nav-tab-btn flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+    <nav class="app-nav glass">
+      <div class="nav-grid">
+        <button type="button" data-tab="study" class="nav-tab-btn">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
           </svg>
           <span>Test</span>
         </button>
-
-        <button type="button" data-tab="manage"
-          class="nav-tab-btn flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <button type="button" data-tab="manage" class="nav-tab-btn">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
           </svg>
           <span>Cards</span>
         </button>
-
-        <button type="button" data-tab="db"
-          class="nav-tab-btn flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <button type="button" data-tab="db" class="nav-tab-btn">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 5.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
           </svg>
           <span>DB</span>
@@ -515,245 +1240,246 @@
     </nav>
   </div>
 
-  <!-- =================================================================== -->
-  <!-- MODAL 0: SHARE / HIGHLIGHT CAPTURE CHOOSER                           -->
-  <!-- =================================================================== -->
-  <div id="modal-capture" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
-    <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-5">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base font-semibold">Add captured text</h3>
-          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Choose how this selection should enter IndexedDB.</p>
-        </div>
-        <button id="btn-close-capture" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 px-3.5 py-3">
-        <div class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Captured text</div>
-        <p id="capture-text-preview" class="mt-1.5 max-h-28 overflow-y-auto text-sm leading-relaxed text-zinc-800 dark:text-zinc-100 whitespace-pre-wrap break-words"></p>
-      </div>
-
-      <div class="space-y-2.5">
-        <button id="btn-capture-manual" type="button"
-          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 px-4 py-3.5 text-left active:scale-[0.99] transition">
-          <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Manual add</div>
-          <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Open the card and fill in the remaining fields yourself.</div>
-        </button>
-        <button id="btn-capture-gemini" type="button"
-          class="w-full rounded-2xl bg-zinc-900 dark:bg-zinc-100 px-4 py-3.5 text-left text-white dark:text-zinc-950 active:scale-[0.99] transition">
-          <div class="text-sm font-semibold">Add with Gemini</div>
-          <div class="mt-0.5 text-xs opacity-75">Open Gemini with a schema prompt for one card or many, then import the JSON it returns.</div>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- =================================================================== -->
-  <!-- MODAL 0B: GEMINI PROMPT + JSON RETURN                                -->
-  <!-- =================================================================== -->
-  <div id="modal-gemini" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
-    <div class="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base font-semibold">LLM add</h3>
-          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">The prompt is generated from the current card schema and works with any LLM.</p>
-        </div>
-        <button id="btn-close-gemini" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <ol class="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-        <li>1. Copy the prompt into any LLM and send it.</li>
-        <li>2. Copy the LLM reply, return here, and paste it below.</li>
-        <li>3. Import the cards. You can also share the reply back to VocabVault.</li>
-      </ol>
-
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between">
-          <label for="gemini-prompt-text" class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Schema prompt</label>
-          <button id="btn-copy-gemini-prompt" type="button" class="text-[11px] font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-2">Copy prompt</button>
-        </div>
-        <textarea id="gemini-prompt-text" rows="7" readonly
-          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-[11px] leading-relaxed focus:outline-none"></textarea>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2">
-        <button id="btn-open-gemini" type="button"
-          class="rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
-          Open Gemini
-        </button>
-        <button id="btn-share-gemini-prompt" type="button"
-          class="rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 active:scale-[0.98] transition">
-          Share prompt
-        </button>
-      </div>
-
-      <div class="space-y-1.5">
-        <label for="gemini-json-input" class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">LLM reply</label>
-        <textarea id="gemini-json-input" rows="6" placeholder="Paste the LLM JSON reply..."
-          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-xs focus:border-zinc-500 focus:outline-none"></textarea>
-        <div id="gemini-import-status" class="text-xs text-zinc-500 dark:text-zinc-400">Waiting for the LLM reply...</div>
-      </div>
-
-      <button id="btn-import-gemini-json" type="button" disabled
-        class="w-full rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 disabled:opacity-35 disabled:pointer-events-none active:scale-[0.98] transition">
-        Import into IndexedDB
-      </button>
-    </div>
-  </div>
-
-  <!-- =================================================================== -->
-  <!-- MODAL 1: ADD / EDIT SINGLE CARD                                      -->
-  <!-- =================================================================== -->
-  <div id="modal-card" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
-    <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-5">
-      <div class="flex items-center justify-between">
-        <h3 id="modal-card-title" class="text-base font-semibold">Add Flashcard</h3>
-        <button id="btn-close-card-modal" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <form id="form-card" class="space-y-4">
-        <input type="hidden" id="field-card-id" />
-
-        <!-- Contextual banner shown when opened from Android Share Sheet -->
-        <div id="modal-shared-banner" class="hidden flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 px-3 py-2 text-[11px] text-zinc-600 dark:text-zinc-300">
-          <span>Captured from Share Sheet</span>
-          <button id="btn-swap-fields" type="button" class="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-2">
-            Swap fields
+  <div id="study-active" class="test-overlay hidden">
+    <div class="test-shell">
+      <div class="test-top">
+        <div class="row-between">
+          <button id="btn-exit-session" type="button" class="exit-btn">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            <span>Exit</span>
           </button>
-        </div>
-
-        <div>
-          <label for="field-term" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Chinese Term</label>
-          <input id="field-term" type="text" required placeholder="e.g., 缘分"
-            class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2.5 text-base font-medium focus:border-zinc-500 focus:outline-none" />
-          <p id="field-term-pinyin" class="mt-1.5 hidden text-xs font-medium tracking-wide text-zinc-500 dark:text-zinc-400"></p>
-        </div>
-
-        <div>
-          <label for="field-translation" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">English Meaning</label>
-          <input id="field-translation" type="text" required placeholder="e.g., Fate; serendipitous connection"
-            class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2.5 text-sm focus:border-zinc-500 focus:outline-none" />
-        </div>
-
-        <div>
-          <label for="field-label-input" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Labels (0 or more)</label>
-          <div id="modal-labels-chips" class="mb-2 flex flex-wrap gap-1.5 empty:hidden"></div>
-          <div class="flex gap-2">
-            <input id="field-label-input" type="text" placeholder="Type label, press Enter or comma"
-              class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2 text-sm focus:border-zinc-500 focus:outline-none" />
-            <button id="btn-add-label-chip" type="button"
-              class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 transition">
-              Add
-            </button>
+          <div class="test-meta">
+            <span id="badge-round">Round 1</span>
+            <span>·</span>
+            <span id="badge-remaining">0 left</span>
+            <span id="badge-forgotten" style="color: var(--rose);">0 missed</span>
           </div>
-          <div id="modal-labels-suggestions" class="mt-2 flex flex-wrap gap-1.5 empty:hidden"></div>
         </div>
+        <div class="progress-track">
+          <div id="session-progress-bar"></div>
+        </div>
+      </div>
 
+      <div id="flashcard-stage">
+        <div id="swipe-pill-forgot" class="swipe-pill">Forgot</div>
+        <div id="swipe-pill-remembered" class="swipe-pill">Remembered</div>
+
+        <div id="flashcard-drag-layer">
+          <div id="flashcard-inner">
+            <div id="card-front-face" class="card-face glass glass-strong">
+              <div class="card-kicker">
+                <div id="card-front-labels" class="chip-row"></div>
+                <span id="card-front-meta" class="hint">Status</span>
+              </div>
+              <div class="card-prompt">
+                <div id="card-front-text">—</div>
+              </div>
+            </div>
+
+            <div id="card-back-face" class="card-face card-back glass glass-strong">
+              <div class="card-kicker">
+                <span id="card-back-prompt-echo" class="hint" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">English</span>
+                <span id="card-back-retry-badge" class="hidden status-pill" style="color: var(--amber);">Redraw</span>
+              </div>
+              <div class="card-prompt card-answer">
+                <div id="card-back-text">—</div>
+                <p id="card-back-pinyin" class="hidden pinyin" style="margin: 10px 0 0;"></p>
+                <p id="card-back-notes" class="hidden meaning" style="margin: 10px auto 0; max-width: 18rem;"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="test-actions">
+        <p class="flip-hint">Tap the card to flip</p>
+        <div id="grading-buttons" class="grade-grid">
+          <button id="btn-mark-forgot" type="button" class="btn btn-ghost grade-btn">
+            <strong>Forgot</strong>
+            <span>Redraw later</span>
+          </button>
+          <button id="btn-mark-remembered" type="button" class="btn btn-ghost grade-btn">
+            <strong>Remembered</strong>
+            <span>Clear card</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="study-round-transition" class="test-overlay center-stage hidden">
+    <div class="panel glass glass-strong" style="text-align: center;">
+      <div class="stat-chip" style="width: 48px; height: 48px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 999px;">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </div>
+      <h2 id="transition-title">Round 1 Complete</h2>
+      <p id="transition-desc" class="setup-copy">3 cards in your forgotten pile.</p>
+      <div id="transition-missed-preview" class="chip-row" style="justify-content: center; margin-top: 14px;"></div>
+      <div class="stack" style="margin-top: 18px;">
+        <button id="btn-start-redraw" type="button" class="btn btn-primary">Redraw Forgotten Pile</button>
+        <button id="btn-stop-early" type="button" class="btn btn-quiet">Stop &amp; Return</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-capture" class="modal hidden">
+    <div class="modal-sheet glass glass-strong">
+      <div class="modal-head">
         <div>
-          <label for="field-notes" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Pinyin / Notes (Optional)</label>
-          <textarea id="field-notes" rows="2" placeholder="e.g., yuánfèn — 我们很有缘分"
-            class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2 text-sm focus:border-zinc-500 focus:outline-none"></textarea>
+          <h3>Add captured text</h3>
+          <p>Choose how this selection should enter IndexedDB.</p>
         </div>
+        <button id="btn-close-capture" type="button" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="metric" style="margin-bottom: 12px;">
+        <span>Captured text</span>
+        <p id="capture-text-preview" class="meaning" style="margin: 6px 0 0; max-height: 7rem; overflow: auto; white-space: pre-wrap;"></p>
+      </div>
+      <div class="stack">
+        <button id="btn-capture-manual" type="button" class="btn btn-ghost choice">
+          <strong>Manual add</strong>
+          <span>Open the card and fill in the remaining fields yourself.</span>
+        </button>
+        <button id="btn-capture-gemini" type="button" class="btn btn-primary choice">
+          <strong>Add with Gemini</strong>
+          <span>Open Gemini with a schema prompt for one card or many, then import the JSON it returns.</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
-        <div class="flex items-center gap-2.5 pt-2">
-          <button type="button" id="btn-cancel-card"
-            class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-sm font-medium text-zinc-600 dark:text-zinc-300">
-            Cancel
-          </button>
-          <button type="submit"
-            class="flex-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
-            Save Card
-          </button>
+  <div id="modal-gemini" class="modal hidden">
+    <div class="modal-sheet glass glass-strong">
+      <div class="modal-head">
+        <div>
+          <h3>LLM add</h3>
+          <p>The prompt is generated from the current card schema and works with any LLM.</p>
+        </div>
+        <button id="btn-close-gemini" type="button" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <ol class="quiet" style="padding-left: 18px; margin: 0 0 12px;">
+        <li>Copy the prompt into any LLM and send it.</li>
+        <li>Copy the LLM reply, return here, and paste it below.</li>
+        <li>Import the cards. You can also share the reply back to VocabVault.</li>
+      </ol>
+      <div class="form-stack">
+        <div>
+          <div class="row-between">
+            <label for="gemini-prompt-text">Schema prompt</label>
+            <button id="btn-copy-gemini-prompt" type="button" class="btn btn-quiet" style="width: auto; padding: 0;">Copy prompt</button>
+          </div>
+          <textarea id="gemini-prompt-text" rows="7" readonly class="area field" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;"></textarea>
+        </div>
+        <div class="split">
+          <button id="btn-open-gemini" type="button" class="btn btn-primary">Open Gemini</button>
+          <button id="btn-share-gemini-prompt" type="button" class="btn btn-ghost">Share prompt</button>
+        </div>
+        <div>
+          <label for="gemini-json-input">LLM reply</label>
+          <textarea id="gemini-json-input" rows="6" placeholder="Paste the LLM JSON reply..." class="area field" style="font-family: 'JetBrains Mono', monospace; font-size: 12px;"></textarea>
+          <div id="gemini-import-status" class="quiet">Waiting for the LLM reply...</div>
+        </div>
+        <button id="btn-import-gemini-json" type="button" disabled class="btn btn-primary">Import into IndexedDB</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-card" class="modal hidden">
+    <div class="modal-sheet glass glass-strong">
+      <div class="modal-head">
+        <h3 id="modal-card-title">Add Flashcard</h3>
+        <button id="btn-close-card-modal" type="button" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <form id="form-card" class="form-stack">
+        <input type="hidden" id="field-card-id" />
+        <div id="modal-shared-banner" class="hidden metric row-between">
+          <span>Captured from Share Sheet</span>
+          <button id="btn-swap-fields" type="button" class="btn btn-quiet" style="width: auto; padding: 0;">Swap fields</button>
+        </div>
+        <div>
+          <label for="field-term">Chinese Term</label>
+          <input id="field-term" type="text" required placeholder="e.g., 缘分" class="field" />
+          <p id="field-term-pinyin" class="hidden pinyin" style="margin: 6px 0 0;"></p>
+        </div>
+        <div>
+          <label for="field-translation">English Meaning</label>
+          <input id="field-translation" type="text" required placeholder="e.g., Fate; serendipitous connection" class="field" />
+        </div>
+        <div>
+          <label for="field-label-input">Labels (0 or more)</label>
+          <div id="modal-labels-chips" class="chip-row" style="margin-bottom: 8px;"></div>
+          <div class="action-row">
+            <input id="field-label-input" type="text" placeholder="Type label, press Enter or comma" class="field" />
+            <button id="btn-add-label-chip" type="button" class="btn btn-ghost" style="width: auto; padding: 0 14px;">Add</button>
+          </div>
+          <div id="modal-labels-suggestions" class="chip-row" style="margin-top: 8px;"></div>
+        </div>
+        <div>
+          <label for="field-notes">Pinyin / Notes (Optional)</label>
+          <textarea id="field-notes" rows="2" placeholder="e.g., yuánfèn — 我们很有缘分" class="area field"></textarea>
+        </div>
+        <div class="split" style="padding-top: 4px;">
+          <button type="button" id="btn-cancel-card" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Card</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- =================================================================== -->
-  <!-- MODAL 2: BULK ADD VIA JSON SCHEMA PASTE                              -->
-  <!-- =================================================================== -->
-  <div id="modal-bulk" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
-    <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
+  <div id="modal-bulk" class="modal hidden">
+    <div class="modal-sheet glass glass-strong">
+      <div class="modal-head">
         <div>
-          <h3 class="text-base font-semibold">Bulk Import JSON</h3>
-          <p class="text-xs text-zinc-500 dark:text-zinc-400">Paste an array of flashcards</p>
+          <h3>Bulk Import JSON</h3>
+          <p>Paste an array of flashcards</p>
         </div>
-        <button id="btn-close-bulk-modal" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+        <button id="btn-close-bulk-modal" type="button" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
       </div>
-
-      <!-- Schema Helper Box -->
-      <div class="rounded-2xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800 p-3.5 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Schema</span>
-          <button id="btn-insert-json-sample" type="button" class="text-[11px] font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-2">
-            Insert Chinese Example
-          </button>
+      <div class="metric" style="margin-bottom: 12px;">
+        <div class="row-between">
+          <span>Schema</span>
+          <button id="btn-insert-json-sample" type="button" class="btn btn-quiet" style="width: auto; padding: 0;">Insert Chinese Example</button>
         </div>
-        <pre id="bulk-schema-preview" class="overflow-x-auto font-mono text-[10px] text-zinc-600 dark:text-zinc-300">[
+        <pre id="bulk-schema-preview" class="quiet" style="overflow-x: auto; margin: 8px 0 0; font-family: 'JetBrains Mono', monospace; font-size: 10px;">[
   { "term": "加油", "translation": "Keep going", "labels": ["Daily", "Spoken"], "notes": "jiāyóu" }
 ]</pre>
       </div>
-
-      <!-- JSON Paste Textarea -->
-      <div class="space-y-1.5">
-        <textarea id="bulk-json-input" rows="7" placeholder="Paste JSON array here..."
-          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-xs focus:border-zinc-500 focus:outline-none"></textarea>
-        <div id="bulk-validation-status" class="text-xs text-zinc-500 dark:text-zinc-400">Waiting for JSON input...</div>
-      </div>
-
-      <label class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer">
-        <input id="bulk-skip-duplicates" type="checkbox" checked class="h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100" />
-        <span>Skip cards whose exact term already exists</span>
-      </label>
-
-      <div class="flex items-center gap-2.5 pt-1">
-        <button id="btn-cancel-bulk" type="button"
-          class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-sm font-medium text-zinc-600 dark:text-zinc-300">
-          Cancel
-        </button>
-        <button id="btn-commit-bulk" type="button" disabled
-          class="flex-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 disabled:opacity-35 disabled:pointer-events-none active:scale-[0.98] transition">
-          Import Cards
-        </button>
+      <div class="form-stack">
+        <div>
+          <textarea id="bulk-json-input" rows="7" placeholder="Paste JSON array here..." class="area field" style="font-family: 'JetBrains Mono', monospace; font-size: 12px;"></textarea>
+          <div id="bulk-validation-status" class="quiet">Waiting for JSON input...</div>
+        </div>
+        <label class="toggle-row">
+          <span style="color: var(--ink); font-size: 12px;">Skip cards whose exact term already exists</span>
+          <input id="bulk-skip-duplicates" type="checkbox" checked />
+        </label>
+        <div class="split">
+          <button id="btn-cancel-bulk" type="button" class="btn btn-ghost">Cancel</button>
+          <button id="btn-commit-bulk" type="button" disabled class="btn btn-primary">Import Cards</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- =================================================================== -->
-  <!-- MODAL 3: CUSTOM CONFIRMATION DIALOG (REPLACES NATIVE confirm())      -->
-  <!-- =================================================================== -->
-  <div id="modal-confirm" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-4">
-    <div class="w-full max-w-xs rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-5">
-      <div>
-        <h3 id="confirm-title" class="text-base font-semibold">Confirm Action</h3>
-        <p id="confirm-message" class="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed"></p>
-      </div>
-      <div class="flex gap-2">
-        <button id="btn-confirm-cancel" type="button"
-          class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
-          Cancel
-        </button>
-        <button id="btn-confirm-ok" type="button"
-          class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 py-2.5 text-xs font-semibold text-white">
-          Confirm
-        </button>
+  <div id="modal-confirm" class="modal hidden" style="z-index: 55; align-items: center; padding: 16px;">
+    <div class="modal-sheet narrow glass glass-strong">
+      <h3 id="confirm-title" style="margin: 0;">Confirm Action</h3>
+      <p id="confirm-message" class="quiet"></p>
+      <div class="split" style="margin-top: 16px;">
+        <button id="btn-confirm-cancel" type="button" class="btn btn-ghost">Cancel</button>
+        <button id="btn-confirm-ok" type="button" class="btn btn-danger">Confirm</button>
       </div>
     </div>
   </div>
@@ -1186,7 +1912,7 @@
       pendingGeminiCards = [];
       document.getElementById('btn-import-gemini-json').disabled = true;
       document.getElementById('gemini-import-status').textContent = 'Waiting for the LLM reply...';
-      document.getElementById('gemini-import-status').className = 'text-xs text-zinc-500 dark:text-zinc-400';
+      document.getElementById('gemini-import-status').className = 'quiet';
       closeCaptureModal();
       document.getElementById('modal-gemini').classList.remove('hidden');
       const copied = await copyPromptText(prompt);
@@ -1200,19 +1926,19 @@
       if (!raw) {
         pendingGeminiCards = [];
         statusEl.textContent = 'Waiting for the LLM reply...';
-        statusEl.className = 'text-xs text-zinc-500 dark:text-zinc-400';
+        statusEl.className = 'quiet';
         importBtn.disabled = true;
         return;
       }
       try {
         pendingGeminiCards = parseCardImport(raw);
         statusEl.textContent = `Valid JSON: ${pendingGeminiCards.length} ${pendingGeminiCards.length === 1 ? 'card' : 'cards'} ready to import`;
-        statusEl.className = 'text-xs font-semibold text-emerald-600 dark:text-emerald-400';
+        statusEl.className = 'quiet quiet-ok';
         importBtn.disabled = false;
       } catch (err) {
         pendingGeminiCards = [];
         statusEl.textContent = `Invalid JSON: ${err.message}`;
-        statusEl.className = 'text-xs font-medium text-rose-600 dark:text-rose-400';
+        statusEl.className = 'quiet quiet-bad';
         importBtn.disabled = true;
       }
     }
@@ -1525,17 +2251,19 @@
       const container = document.getElementById('toast-container');
       const el = document.createElement('div');
       const styles = {
-        info: 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950',
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-rose-600 text-white',
-        warn: 'bg-amber-500 text-white',
+        info: 'toast-info',
+        success: 'toast-success',
+        error: 'toast-error',
+        warn: 'toast-warn',
       };
-      el.className = `pointer-events-auto rounded-full px-4 py-2 text-center text-xs font-medium shadow-lg transition-all duration-300 translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+      el.className = `toast ${styles[type] || styles.info}`;
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => {
-        el.classList.add('opacity-0', '-translate-y-2');
-        setTimeout(() => el.remove(), 300);
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        el.style.transition = 'opacity 240ms ease, transform 240ms ease';
+        setTimeout(() => el.remove(), 260);
       }, 2400);
     }
 
@@ -1573,6 +2301,9 @@
       document.documentElement.classList.toggle('dark', isDark);
       document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
       document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+        meta.setAttribute('content', isDark ? '#0c1216' : '#e7eef2');
+      });
       localStorage.setItem('vocabvault_theme', isDark ? 'dark' : 'light');
     }
 
@@ -1621,12 +2352,13 @@
       });
 
       document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
-        const active = btn.dataset.tab === tabName;
-        btn.classList.toggle('text-zinc-950', active);
-        btn.classList.toggle('dark:text-zinc-50', active);
-        btn.classList.toggle('text-zinc-400', !active);
-        btn.classList.toggle('dark:text-zinc-500', !active);
+        btn.classList.toggle('is-active', btn.dataset.tab === tabName);
       });
+
+      const shown = document.getElementById(`view-${tabName}`);
+      shown.classList.remove('view');
+      void shown.offsetWidth;
+      shown.classList.add('view');
 
       if (tabName === 'db') renderDBInspector();
       if (tabName === 'manage') renderManageView();
@@ -1647,21 +2379,29 @@
       const filterSuffix = state.selectedLabels.length > 0 ? ` · ${state.selectedLabels.length} selected` : '';
       document.getElementById('setup-available-hint').textContent = `${scoped.length} available${filterSuffix}`;
 
+      const titleEl = document.getElementById('setup-deck-title');
+      const copyEl = document.getElementById('setup-deck-copy');
+      if (state.cards.length === 0) {
+        titleEl.textContent = 'Add a card to begin';
+        copyEl.textContent = 'Your deck is empty. Add a Chinese card, then start the memory test.';
+      } else {
+        titleEl.textContent = scoped.length === 1 ? '1 card ready' : `${scoped.length} cards ready`;
+        copyEl.textContent = 'Missed cards are drawn first, then new cards, then the ones you already know.';
+      }
+
       // Multiclass Label Filter Pills (Tap to toggle multiple)
       const pillsEl = document.getElementById('setup-label-pills');
       const isAllSelected = state.selectedLabels.length === 0;
-      const activeCls = 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-900 dark:border-zinc-100';
-      const idleCls = 'bg-zinc-50 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 border-zinc-200/80 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200';
 
       const pillParts = [
-        `<button type="button" data-label="all" class="label-pill rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${isAllSelected ? activeCls : idleCls}">All <span class="opacity-55 ml-0.5 tabular-nums">${state.cards.length}</span></button>`,
+        `<button type="button" data-label="all" class="label-pill${isAllSelected ? ' is-active' : ''}">All <span>${state.cards.length}</span></button>`,
       ];
 
       for (const l of labels) {
         const isSelected = state.selectedLabels.includes(l);
         const count = state.cards.filter((c) => getCardLabels(c).includes(l)).length;
         pillParts.push(
-          `<button type="button" data-label="${escapeHtml(l)}" class="label-pill rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${isSelected ? activeCls : idleCls}">${escapeHtml(l)} <span class="opacity-55 ml-0.5 tabular-nums">${count}</span></button>`
+          `<button type="button" data-label="${escapeHtml(l)}" class="label-pill${isSelected ? ' is-active' : ''}">${escapeHtml(l)} <span>${count}</span></button>`
         );
       }
 
@@ -1669,7 +2409,7 @@
         const isSelected = state.selectedLabels.includes(UNLABELED_TOKEN);
         const count = state.cards.filter((c) => getCardLabels(c).length === 0).length;
         pillParts.push(
-          `<button type="button" data-label="${UNLABELED_TOKEN}" class="label-pill rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${isSelected ? activeCls : idleCls}">Unlabeled <span class="opacity-55 ml-0.5 tabular-nums">${count}</span></button>`
+          `<button type="button" data-label="${UNLABELED_TOKEN}" class="label-pill${isSelected ? ' is-active' : ''}">Unlabeled <span>${count}</span></button>`
         );
       }
 
@@ -1678,14 +2418,7 @@
       // Draw count segmented control highlight
       document.querySelectorAll('.draw-preset-btn').forEach((btn) => {
         const val = btn.dataset.count === 'all' ? 'all' : Number(btn.dataset.count);
-        const active = state.drawCount === val;
-        btn.classList.toggle('bg-white', active);
-        btn.classList.toggle('dark:bg-zinc-950', active);
-        btn.classList.toggle('text-zinc-950', active);
-        btn.classList.toggle('dark:text-zinc-50', active);
-        btn.classList.toggle('shadow-xs', active);
-        btn.classList.toggle('text-zinc-500', !active);
-        btn.classList.toggle('dark:text-zinc-400', !active);
+        btn.classList.toggle('is-active', state.drawCount === val);
       });
 
       const startBtn = document.getElementById('btn-start-session');
@@ -1699,6 +2432,9 @@
       document.getElementById('stat-missed').textContent = missed;
       document.getElementById('stat-unseen').textContent = unseen;
       document.getElementById('stat-correct').textContent = correct;
+      document.getElementById('setup-stat-missed').textContent = missed;
+      document.getElementById('setup-stat-unseen').textContent = unseen;
+      document.getElementById('setup-stat-correct').textContent = correct;
     }
 
     // --- 6B. Flashcard Memory Test Loop ---
@@ -1707,6 +2443,7 @@
         document.getElementById(id).classList.toggle('hidden', id !== subId);
       });
       const isFullscreen = subId === 'study-active' || subId === 'study-round-transition';
+      document.body.classList.toggle('is-testing', isFullscreen);
       document.body.classList.toggle('overflow-hidden', isFullscreen);
     }
 
@@ -1782,20 +2519,22 @@
       const pct = s.initialTotal > 0 ? Math.round((s.clearedCount / s.initialTotal) * 100) : 0;
       document.getElementById('session-progress-bar').style.width = `${pct}%`;
 
-      // Reset drag layer & flip state instantaneously so the next card's Chinese never flashes
+      // Snap to the English face and hide the answer before writing the next term.
+      // Otherwise a still-visible Chinese face briefly shows the upcoming word.
       resetDragVisuals(false);
       const inner = document.getElementById('flashcard-inner');
-      inner.classList.remove('duration-300');
-      inner.classList.add('duration-0');
-      inner.classList.remove('[transform:rotateY(180deg)]');
+      const backFace = document.getElementById('card-back-face');
+      backFace.classList.add('is-answer-hidden');
+      inner.classList.add('is-snapping');
+      inner.classList.remove('is-flipped');
+      inner.style.transform = 'rotateY(0deg)';
       void inner.offsetWidth;
-      inner.classList.remove('duration-0');
-      inner.classList.add('duration-300');
+      s.isRevealed = false;
 
       // Always prompt with English (no notes), test on Chinese translation
       const cardLabels = getCardLabels(card);
       document.getElementById('card-front-labels').innerHTML = cardLabels
-        .map((l) => `<span class="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">${escapeHtml(l)}</span>`)
+        .map((l) => `<span class="mini-chip">${escapeHtml(l)}</span>`)
         .join('');
       document.getElementById('card-front-text').textContent = card.translation;
 
@@ -1803,16 +2542,16 @@
       const metaEl = document.getElementById('card-front-meta');
       if (s.round > 1) {
         metaEl.textContent = 'Redraw';
-        metaEl.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
+        metaEl.className = 'hint status-warn';
       } else if (card.lastCorrect === false) {
         metaEl.textContent = 'Missed last';
-        metaEl.className = 'text-[11px] font-medium text-rose-600 dark:text-rose-400';
+        metaEl.className = 'hint status-bad';
       } else if (card.lastDrawnAt === null) {
         metaEl.textContent = 'New';
-        metaEl.className = 'text-[11px] font-medium text-zinc-400 dark:text-zinc-500';
+        metaEl.className = 'hint';
       } else {
         metaEl.textContent = formatRelativeDate(card.lastDrawnAt);
-        metaEl.className = 'text-[11px] font-medium text-emerald-600 dark:text-emerald-400';
+        metaEl.className = 'hint status-ok';
       }
 
       // Populate Back Face (Chinese translation + optional notes)
@@ -1828,12 +2567,22 @@
       } else {
         notesEl.classList.add('hidden');
       }
+
+      requestAnimationFrame(() => {
+        backFace.classList.remove('is-answer-hidden');
+        inner.style.transform = '';
+        inner.classList.remove('is-snapping');
+      });
     }
 
     function toggleCardFlip() {
       if (!state.session.active || state.session.isGrading) return;
+      const inner = document.getElementById('flashcard-inner');
+      document.getElementById('card-back-face').classList.remove('is-answer-hidden');
+      inner.classList.remove('is-snapping');
+      inner.style.transform = '';
       state.session.isRevealed = !state.session.isRevealed;
-      document.getElementById('flashcard-inner').classList.toggle('[transform:rotateY(180deg)]', state.session.isRevealed);
+      inner.classList.toggle('is-flipped', state.session.isRevealed);
     }
 
     /**
@@ -1887,11 +2636,11 @@
       const s = state.session;
       document.getElementById('transition-title').textContent = `Round ${s.round} Complete`;
       document.getElementById('transition-desc').innerHTML =
-        `You have <strong class="text-zinc-900 dark:text-zinc-100">${s.forgottenPile.length} ${s.forgottenPile.length === 1 ? 'card' : 'cards'}</strong> in your forgotten pile.`;
+        `You have <strong>${s.forgottenPile.length} ${s.forgottenPile.length === 1 ? 'card' : 'cards'}</strong> in your forgotten pile.`;
 
       // Preview English prompts only so Chinese answers stay hidden for the redraw round
       document.getElementById('transition-missed-preview').innerHTML = s.forgottenPile
-        .map((c) => `<span class="rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">${escapeHtml(c.translation)}</span>`)
+        .map((c) => `<span class="mini-chip">${escapeHtml(c.translation)}</span>`)
         .join('');
 
       showStudySubView('study-round-transition');
@@ -1969,9 +2718,9 @@
       const listEl = document.getElementById('manage-card-list');
       if (filtered.length === 0) {
         listEl.innerHTML = `
-          <div class="p-10 text-center">
-            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-300">No matching cards</p>
-            <p class="mt-1 text-xs text-zinc-400">Add a card manually or paste a JSON array.</p>
+          <div class="empty-state">
+            <p>No matching cards</p>
+            <p>Add a card manually or paste a JSON array.</p>
           </div>`;
         return;
       }
@@ -1981,10 +2730,10 @@
           const cardLabels = getCardLabels(c);
           const dotColor =
             c.lastCorrect === false
-              ? 'bg-rose-500'
+              ? 'dot-missed'
               : c.lastCorrect === true
-              ? 'bg-emerald-500'
-              : 'bg-zinc-300 dark:bg-zinc-600';
+              ? 'dot-known'
+              : 'dot-new';
           const statusLabel =
             c.lastCorrect === false
               ? `Missed · ${formatRelativeDate(c.lastDrawnAt)}`
@@ -1993,40 +2742,35 @@
               : 'New';
 
           const labelChipsHtml = cardLabels.length
-            ? `<div class="flex flex-wrap gap-1 pt-0.5 pl-3.5">${cardLabels
-                .map(
-                  (l) =>
-                    `<span class="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">${escapeHtml(l)}</span>`
-                )
+            ? `<div class="chip-row" style="padding-left: 14px;">${cardLabels
+                .map((l) => `<span class="mini-chip">${escapeHtml(l)}</span>`)
                 .join('')}</div>`
             : '';
 
           return `
-            <div class="p-4 flex items-start justify-between gap-3 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 transition">
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex items-center gap-2">
-                  <span class="h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}"></span>
-                  <span class="font-semibold text-[15px] text-zinc-950 dark:text-white truncate">${escapeHtml(c.term)}</span>
+            <div class="vocab-row">
+              <div style="min-width: 0; flex: 1; display: grid; gap: 4px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span class="dot ${dotColor}"></span>
+                  <span class="term">${escapeHtml(c.term)}</span>
                 </div>
-                ${getTermPinyin(c.term) ? `<div class="pl-3.5 text-[11px] font-medium tracking-wide text-zinc-500 dark:text-zinc-400">${escapeHtml(getTermPinyin(c.term))}</div>` : ''}
-                <div class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed pl-3.5">${escapeHtml(c.translation)}</div>
+                ${getTermPinyin(c.term) ? `<div class="pinyin" style="padding-left: 14px;">${escapeHtml(getTermPinyin(c.term))}</div>` : ''}
+                <div class="meaning" style="padding-left: 14px;">${escapeHtml(c.translation)}</div>
                 ${labelChipsHtml}
-                ${c.notes ? `<div class="text-[11px] text-zinc-400 dark:text-zinc-500 line-clamp-1 pl-3.5">${escapeHtml(c.notes)}</div>` : ''}
-                <div class="pt-0.5 pl-3.5 text-[10px] font-mono text-zinc-400 dark:text-zinc-500">
+                ${c.notes ? `<div class="hint" style="padding-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.notes)}</div>` : ''}
+                <div class="meta-line" style="padding-left: 14px;">
                   #${c.id} · ${statusLabel}
                 </div>
               </div>
 
-              <div class="flex items-center gap-1 shrink-0 pt-0.5">
-                <button type="button" data-edit-id="${c.id}" title="Edit card"
-                  class="btn-edit-card flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition">
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <div class="row-actions">
+                <button type="button" data-edit-id="${c.id}" title="Edit card" class="btn-edit-card icon-btn">
+                  <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                   </svg>
                 </button>
-                <button type="button" data-delete-id="${c.id}" title="Delete card"
-                  class="btn-delete-card flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition">
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <button type="button" data-delete-id="${c.id}" title="Delete card" class="btn-delete-card icon-btn">
+                  <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                   </svg>
                 </button>
@@ -2054,7 +2798,7 @@
           const { usage = 0, quota = 0 } = await navigator.storage.estimate();
           const usageMB = (usage / (1024 * 1024)).toFixed(2);
           const quotaGB = (quota / (1024 * 1024 * 1024)).toFixed(1);
-          document.getElementById('db-stat-usage').textContent = `${usageMB} MB / ${quotaGB} GB`;
+          document.getElementById('db-stat-usage').innerHTML = `${usageMB} MB<span class="hint" style="display:block;margin-top:2px;font-weight:500;">of ${quotaGB} GB</span>`;
         } else {
           document.getElementById('db-stat-usage').textContent = 'API Unavailable';
         }
@@ -2063,9 +2807,7 @@
         if (navigator.storage && navigator.storage.persisted) {
           const isPersisted = await navigator.storage.persisted();
           badge.textContent = isPersisted ? 'Persistent' : 'Best-Effort';
-          badge.className = isPersisted
-            ? 'rounded-full bg-emerald-100 dark:bg-emerald-500/20 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300'
-            : 'rounded-full bg-amber-100 dark:bg-amber-500/20 px-2.5 py-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300';
+          badge.className = isPersisted ? 'status-pill status-ok' : 'status-pill status-warn';
         }
       } catch (err) {
         console.warn('Storage estimate error:', err);
@@ -2082,9 +2824,9 @@
       chipsEl.innerHTML = modalLabels
         .map(
           (l) => `
-            <span class="inline-flex items-center gap-1 rounded-full bg-zinc-900 dark:bg-zinc-100 pl-2.5 pr-1.5 py-1 text-[11px] font-medium text-white dark:text-zinc-950">
+            <span class="label-chip is-on">
               <span>${escapeHtml(l)}</span>
-              <button type="button" data-remove-label="${escapeHtml(l)}" class="btn-remove-modal-label rounded-full p-0.5 hover:bg-white/20 dark:hover:bg-black/15 transition" aria-label="Remove ${escapeHtml(l)}">
+              <button type="button" data-remove-label="${escapeHtml(l)}" class="btn-remove-modal-label icon-btn" style="width: 18px; height: 18px; color: inherit;" aria-label="Remove ${escapeHtml(l)}">
                 <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -2100,7 +2842,7 @@
       suggestionsEl.innerHTML = suggestions
         .map(
           (l) =>
-            `<button type="button" data-suggest-label="${escapeHtml(l)}" class="btn-suggest-modal-label rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 px-2.5 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:border-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition">+ ${escapeHtml(l)}</button>`
+            `<button type="button" data-suggest-label="${escapeHtml(l)}" class="btn-suggest-modal-label label-pill">+ ${escapeHtml(l)}</button>`
         )
         .join('');
     }
@@ -2167,7 +2909,7 @@
       if (!raw) {
         parsedBulkCards = [];
         statusEl.textContent = 'Waiting for JSON input...';
-        statusEl.className = 'text-xs text-slate-500 dark:text-slate-400';
+        statusEl.className = 'quiet';
         commitBtn.disabled = true;
         return;
       }
@@ -2176,12 +2918,12 @@
         const valid = parseCardImport(raw);
         parsedBulkCards = valid;
         statusEl.textContent = `Valid JSON: ${valid.length} ${valid.length === 1 ? 'card' : 'cards'} ready to import`;
-        statusEl.className = 'text-xs font-semibold text-emerald-600 dark:text-emerald-400';
+        statusEl.className = 'quiet quiet-ok';
         commitBtn.disabled = valid.length === 0;
       } catch (err) {
         parsedBulkCards = [];
         statusEl.textContent = `Invalid JSON: ${err.message}`;
-        statusEl.className = 'text-xs font-medium text-rose-600 dark:text-rose-400';
+        statusEl.className = 'quiet quiet-bad';
         commitBtn.disabled = true;
       }
     }
@@ -2236,8 +2978,7 @@
         if (!isNaN(val) && val > 0) {
           state.drawCount = val;
           document.querySelectorAll('.draw-preset-btn').forEach((b) => {
-            b.classList.remove('bg-white', 'dark:bg-zinc-950', 'text-zinc-950', 'dark:text-zinc-50', 'shadow-xs');
-            b.classList.add('text-zinc-500', 'dark:text-zinc-400');
+            b.classList.remove('is-active');
           });
         }
       });
@@ -2716,7 +3457,8 @@
         await handleIncomingLaunchParams();
       } catch (err) {
         console.error('Initialization error:', err);
-        document.getElementById('header-db-dot').className = 'inline-block h-1.5 w-1.5 rounded-full bg-rose-500';
+        document.getElementById('header-db-dot').className = 'status-dot';
+        document.getElementById('header-db-dot').style.background = 'var(--rose)';
         document.getElementById('header-db-status').textContent = 'IndexedDB Error';
         showToast('Could not initialize IndexedDB', 'error');
       }
