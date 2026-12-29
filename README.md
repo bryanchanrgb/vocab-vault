@@ -7,7 +7,7 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 * **English → Chinese Memory Loop:** Draws prioritized batches (`Missed → New → Oldest Known`), prompts with English only, and cycles forgotten cards into an in-memory redraw pile until cleared.
 * **Full-Screen Swipe & Flip:** Swipe left (`Forgot`) or right (`Remembered`) at any time—flipped or unflipped—or tap to reveal the Chinese translation and notes.
 * **Multiclass Labels:** Tag cards with `0` or more labels and filter study draws across multiple labels.
-* **Android Share Sheet Capture:** Highlight any phrase in any Android app → **Share → VocabVault** to pre-fill a new flashcard (auto-detects Chinese vs. English).
+* **Android Share Sheet Capture:** Highlight text, long-tap, then **Share → VocabVault**. Choose manual card entry or a Gemini prompt generated from the live card schema. Gemini can return one card or many, and VocabVault imports that JSON into IndexedDB.
 * **Transparent Local DB:** Built-in IndexedDB Inspector with live JSON viewer, storage quota status, bulk JSON import, and one-tap backup/restore.
 
 ## Repository Files
@@ -36,7 +36,13 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
    The `github.com/...` repository page is the source code listing, not the installable app.
 2. Tap **⋮ → Install app** (or **Add to Home screen → Install**). Wait a few seconds for Android to install the WebAPK onto your home screen.
 3. **Quick-add phrases from any app:** Long-tap to highlight text in Chrome, chats, or reading apps → tap **Share** → pick **VocabVault**.
+   - **Manual add:** opens the card so you can fill the remaining fields.
+   - **Add with Gemini:** copies a prompt built from the current `CARD_SCHEMA`, opens Gemini, then imports the JSON Gemini returns. Share that JSON back to VocabVault or paste it into the Gemini add screen. One card or an array both work.
 4. **Home screen shortcuts:** Long-press the VocabVault app icon for quick access to **Add Card** or **Start Test**.
+
+## Card schema
+
+`CARD_SCHEMA` in `index.html` is the source of truth for IndexedDB fields, import checks, bulk examples, and the Gemini prompt. If a field is added or renamed there, those routes pick up the change together.
 
 ## Persistence & Backups
 

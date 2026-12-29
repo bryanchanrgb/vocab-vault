@@ -7,7 +7,7 @@
  * - Caches Tailwind/Google Fonts dynamically on first visit for offline styling.
  */
 
-const CACHE_NAME = 'vocabvault-shell-v2';
+const CACHE_NAME = 'vocabvault-shell-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Navigation requests (including Android Share Target ?add=... and App Shortcuts ?action=...)
+  // Navigation requests (Share Target ?add=..., Gemini/JSON ?import=..., and App Shortcuts ?action=...)
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
