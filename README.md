@@ -38,7 +38,7 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 2. Tap **⋮ → Install app** (or **Add to Home screen → Install**). Wait a few seconds for Android to install the WebAPK onto your home screen.
 3. **Quick-add phrases from any app:** Long-tap to highlight text in Chrome, chats, or reading apps → tap **Share** → pick **VocabVault**.
    - **Manual add:** opens the card so you can fill the remaining fields.
-   - **Add with Gemini:** copies a prompt built from the current `CARD_SCHEMA`, opens Gemini, then imports the JSON Gemini returns. Share that JSON back to VocabVault or paste it into the Gemini add screen. One card or an array both work.
+   - **Add with Gemini:** shares a prompt built from the current `CARD_SCHEMA`. Gemini replies with card JSON and a VocabVault import link. Tapping that link adds the cards. Shared text from Google results has source URLs removed first.
 4. **Home screen shortcuts:** Long-press the VocabVault app icon for quick access to **Add Card** or **Start Test**.
 
 ## Card schema

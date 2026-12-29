@@ -613,9 +613,9 @@
       </div>
 
       <ol class="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-        <li>1. The prompt is copied. Paste it into Gemini and send it.</li>
-        <li>2. Copy the JSON Gemini returns. One object or an array both work.</li>
-        <li>3. Come back here and import it, or Share the JSON to VocabVault.</li>
+        <li>1. Share or paste the prompt into Gemini and send it. Gemini cannot receive a prompt from its app link alone.</li>
+        <li>2. Tap the VocabVault link Gemini returns. That link opens this app and writes the cards.</li>
+        <li>3. If the link is missing, paste the JSON or Share Gemini’s reply back to VocabVault.</li>
       </ol>
 
       <div class="space-y-1.5">
@@ -640,7 +640,7 @@
 
       <div class="space-y-1.5">
         <label for="gemini-json-input" class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Gemini JSON</label>
-        <textarea id="gemini-json-input" rows="6" placeholder="Paste one card object or an array of cards..."
+        <textarea id="gemini-json-input" rows="6" placeholder="Paste Gemini JSON or the VocabVault import link..."
           class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-xs focus:border-zinc-500 focus:outline-none"></textarea>
         <div id="gemini-import-status" class="text-xs text-zinc-500 dark:text-zinc-400">Waiting for Gemini JSON...</div>
       </div>
@@ -974,12 +974,39 @@
       return url.toString();
     }
 
-    function extractSharedPhrase(rawShared, sharedUrl) {
-      let phrase = String(rawShared || '').trim();
-      if (sharedUrl && phrase.endsWith(sharedUrl)) {
-        phrase = phrase.slice(0, -sharedUrl.length).trim();
+    function stripSharedUrls(text, sharedUrl) {
+      let phrase = String(text || '');
+      if (sharedUrl) {
+        phrase = phrase.split(sharedUrl).join(' ');
+        try {
+          phrase = phrase.split(decodeURIComponent(sharedUrl)).join(' ');
+        } catch (err) {
+          // Keep the raw shared URL removal if decoding fails.
+        }
       }
+      phrase = phrase.replace(/https?:\/\/[^\s<>"']+/gi, ' ');
+      phrase = phrase.replace(/\bwww\.[^\s<>"']+/gi, ' ');
+      return phrase
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+    }
+
+    function extractSharedPhrase(rawShared, sharedUrl) {
+      const phrase = stripSharedUrls(rawShared, sharedUrl);
       return phrase.replace(/^[“”"']+|[“”"']+$/g, '').trim();
+    }
+
+    function extractImportPayloadFromText(rawText) {
+      const text = String(rawText || '');
+      const match = text.match(/[?&#]import=([^&\s#]+)/i);
+      if (!match) return '';
+      try {
+        return decodeURIComponent(match[1].replace(/\+/g, '%20'));
+      } catch (err) {
+        return match[1];
+      }
     }
 
     function extractJsonPayload(rawText) {
@@ -999,7 +1026,8 @@
 
     function looksLikeCardJson(rawText) {
       try {
-        const parsed = extractJsonPayload(rawText);
+        const importPayload = extractImportPayloadFromText(rawText);
+        const parsed = extractJsonPayload(importPayload || rawText);
         const items = Array.isArray(parsed) ? parsed : [parsed];
         return items.length > 0 && items.every((item) => item && typeof item === 'object' && (item.term || item.translation));
       } catch (err) {
@@ -1041,7 +1069,8 @@
     }
 
     function parseCardImport(rawText, options = {}) {
-      const parsed = extractJsonPayload(rawText);
+      const importPayload = extractImportPayloadFromText(rawText);
+      const parsed = extractJsonPayload(importPayload || rawText);
       const items = Array.isArray(parsed) ? parsed : [parsed];
       if (items.length === 0) throw new Error('JSON contains no cards');
       return items.map((item, index) => normalizeImportedCard(item, index, options));
@@ -1065,6 +1094,7 @@
         '- labels must be an array of short strings. Use [] when none fit.',
         '- notes should include pinyin and a short example when useful.',
         '- Do not invent ids or study-history fields.',
+        '- Ignore any source URL that was copied with the text. Use only the vocabulary text.',
         '',
         'Example:',
         example,
@@ -1072,8 +1102,11 @@
         'Captured text:',
         sourceText,
         '',
-        'After you reply, the user will copy the JSON and import it into VocabVault:',
-        getAppImportBaseUrl(),
+        'Reply with two parts only:',
+        '1. The JSON array.',
+        '2. One tappable link in this exact form, with the same JSON array URL-encoded after import=:',
+        `${getAppImportBaseUrl()}?import=URL_ENCODED_JSON_ARRAY`,
+        'The user will tap that link so VocabVault can add the cards directly.',
       ].join('\n');
     }
 
@@ -1120,20 +1153,35 @@
       window.open(GEMINI_APP_URL, '_blank', 'noopener');
     }
 
+    async function sendPromptToGemini(prompt) {
+      const copied = await copyPromptText(prompt);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'VocabVault Gemini prompt', text: prompt });
+          showToast('Prompt sent to the share sheet. Choose Gemini.', 'success');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            showToast(copied ? 'Prompt copied. Open Gemini and paste it.' : 'Share cancelled', 'info');
+            return;
+          }
+        }
+      }
+      openGeminiApp();
+      showToast(copied ? 'Prompt copied. Paste it into Gemini and send.' : 'Open Gemini and paste the prompt.', copied ? 'success' : 'warn');
+    }
+
     async function startGeminiCapture(phrase) {
       const prompt = buildGeminiPrompt(phrase);
       document.getElementById('gemini-prompt-text').value = prompt;
       document.getElementById('gemini-json-input').value = '';
       pendingGeminiCards = [];
       document.getElementById('btn-import-gemini-json').disabled = true;
-      document.getElementById('gemini-import-status').textContent = 'Waiting for Gemini JSON...';
+      document.getElementById('gemini-import-status').textContent = 'Waiting for Gemini JSON or import link...';
       document.getElementById('gemini-import-status').className = 'text-xs text-zinc-500 dark:text-zinc-400';
       closeCaptureModal();
       document.getElementById('modal-gemini').classList.remove('hidden');
-
-      const copied = await copyPromptText(prompt);
-      showToast(copied ? 'Gemini prompt copied' : 'Copy the prompt, then open Gemini', copied ? 'success' : 'warn');
-      openGeminiApp();
+      await sendPromptToGemini(prompt);
     }
 
     function validateGeminiJsonInput() {
@@ -2587,7 +2635,8 @@
     // =========================================================================
     async function handleIncomingLaunchParams() {
       const params = new URLSearchParams(window.location.search);
-      const rawImport = (params.get('import') || '').trim();
+      const hashParams = new URLSearchParams(String(window.location.hash || '').replace(/^#/, ''));
+      const rawImport = (params.get('import') || hashParams.get('import') || '').trim();
       const rawShared = (params.get('add') || params.get('text') || params.get('title') || '').trim();
       const sharedUrl = (params.get('url') || '').trim();
       const action = (params.get('action') || '').trim().toLowerCase();
@@ -2613,11 +2662,9 @@
       }
 
       if (rawShared) {
-        const phrase = extractSharedPhrase(rawShared, sharedUrl);
-        if (!phrase) return;
-        if (looksLikeCardJson(phrase)) {
+        if (looksLikeCardJson(rawShared)) {
           try {
-            const cards = parseCardImport(phrase);
+            const cards = parseCardImport(rawShared);
             const added = await importParsedCards(cards);
             if (added > 0) showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} into IndexedDB`, 'success');
           } catch (err) {
@@ -2625,6 +2672,8 @@
           }
           return;
         }
+        const phrase = extractSharedPhrase(rawShared, sharedUrl);
+        if (!phrase) return;
         openCaptureChooser(phrase);
         return;
       }
