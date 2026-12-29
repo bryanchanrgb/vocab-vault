@@ -4,7 +4,7 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 
 ## Key Features
 
-* **English → Chinese Memory Loop:** Draws prioritized batches (`Missed → New → Oldest Known`), prompts with English only, and cycles forgotten cards into an in-memory redraw pile until cleared.
+* **English → Chinese Memory Loop:** Start draws every due card by default, keeping Missed, then New, then Known, and shuffling within each group. Customize labels or batch size only when needed.
 * **Full-Screen Swipe & Flip:** Swipe left (`Forgot`) or right (`Remembered`) at any time—flipped or unflipped—or tap to reveal the Chinese translation, automatic pinyin, and notes.
 * **Multiclass Labels:** Tag cards with `0` or more labels and filter study draws across multiple labels.
 * **Android Share Sheet Capture:** Highlight text, long-tap, then **Share → VocabVault**. Choose manual card entry or a Gemini prompt generated from the live card schema. Gemini can return one card or many, and VocabVault imports that JSON into IndexedDB.
