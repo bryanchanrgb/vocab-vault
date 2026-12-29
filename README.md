@@ -18,6 +18,8 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 ├── manifest.json   # Android PWA install config, Share Target, and launcher shortcuts
 ├── sw.js           # Offline caching Service Worker (network-first for updates)
 ├── icon.svg        # Adaptive/maskable monochrome app icon
+├── icon-192.png    # Android install icon (192×192)
+├── icon-512.png    # Android install / splash icon (512×512)
 └── README.md
 ```
 
@@ -30,8 +32,9 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 
 ## Install & Use on Android
 
-1. Open your GitHub Pages URL in **Chrome on Android**.
-2. Tap **⋮ → Install app** (wait a few seconds for Android to install the WebAPK onto your home screen).
+1. Open the live app URL in **Chrome on Android**: `https://<your-username>.github.io/<repo-name>/`.
+   The `github.com/...` repository page is the source code listing, not the installable app.
+2. Tap **⋮ → Install app** (or **Add to Home screen → Install**). Wait a few seconds for Android to install the WebAPK onto your home screen.
 3. **Quick-add phrases from any app:** Long-tap to highlight text in Chrome, chats, or reading apps → tap **Share** → pick **VocabVault**.
 4. **Home screen shortcuts:** Long-press the VocabVault app icon for quick access to **Add Card** or **Start Test**.
 
