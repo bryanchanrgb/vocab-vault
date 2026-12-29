@@ -20,6 +20,7 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 ├── icon.svg        # Adaptive/maskable monochrome app icon
 ├── icon-192.png    # Android install icon (192×192)
 ├── icon-512.png    # Android install / splash icon (512×512)
+├── AGENTS.md       # Agent workflow: commit directly to main, no pull requests
 └── README.md
 ```
 

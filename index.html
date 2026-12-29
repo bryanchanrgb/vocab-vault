@@ -1007,7 +1007,7 @@
       }
     }
 
-    function normalizeImportedCard(item, index) {
+    function normalizeImportedCard(item, index, { preserveHistory = false } = {}) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
         throw new Error(`Item #${index + 1} is not an object`);
       }
@@ -1029,14 +1029,22 @@
         }
         card[field.name] = value || field.defaultValue || '';
       }
+
+      if (preserveHistory) {
+        if (item.lastDrawnAt !== undefined) card.lastDrawnAt = item.lastDrawnAt;
+        if (item.lastCorrect === true || item.lastCorrect === false || item.lastCorrect === null) {
+          card.lastCorrect = item.lastCorrect;
+        }
+        if (item.createdAt) card.createdAt = item.createdAt;
+      }
       return card;
     }
 
-    function parseCardImport(rawText) {
+    function parseCardImport(rawText, options = {}) {
       const parsed = extractJsonPayload(rawText);
       const items = Array.isArray(parsed) ? parsed : [parsed];
       if (items.length === 0) throw new Error('JSON contains no cards');
-      return items.map((item, index) => normalizeImportedCard(item, index));
+      return items.map((item, index) => normalizeImportedCard(item, index, options));
     }
 
     function buildGeminiPrompt(sourceText) {
@@ -2530,7 +2538,7 @@
         if (!file) return;
         try {
           const text = await file.text();
-          const valid = parseCardImport(text);
+          const valid = parseCardImport(text, { preserveHistory: true });
           const count = await CardDB.bulkAdd(valid);
           showToast(`Restored ${count} cards from file`, 'success');
           await refreshFromDB();
