@@ -16,7 +16,7 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 .
 ├── index.html      # Complete app UI, memory test loop, and IndexedDB layer
 ├── manifest.json   # Android PWA install config, Share Target, and launcher shortcuts
-├── sw.js           # Offline caching Service Worker (network-first for updates)
+├── sw.js           # Offline caching Service Worker and POST share-target handler
 ├── icon.svg        # Adaptive/maskable monochrome app icon
 ├── icon-192.png    # Android install icon (192×192)
 ├── icon-512.png    # Android install / splash icon (512×512)
@@ -40,6 +40,7 @@ A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memor
 3. **Quick-add phrases from any app:** Long-tap to highlight text in Chrome, chats, or reading apps → tap **Share** → pick **VocabVault**.
    - **Manual add:** opens the card so you can fill the remaining fields.
    - **Add with Gemini:** copies a prompt built from the current `CARD_SCHEMA`. Paste that prompt into any LLM, then paste the JSON reply back into VocabVault. The Open Gemini button remains available if you want to use Gemini. Shared text from Google results has source URLs removed first.
+   - Bulk shares are sent with POST, so long phrase lists are not limited by the GitHub Pages URL length.
 4. **Home screen shortcuts:** Long-press the VocabVault app icon for quick access to **Add Card** or **Start Test**.
 
 ## Card schema

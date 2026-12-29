@@ -4,10 +4,12 @@
  * - Precaches core app shell files for offline launches on Android.
  * - Uses Network-First for HTML navigations so GitHub Pages updates appear immediately,
  *   falling back to cached index.html (ignoring ?add=... query params) when offline.
+ * - Accepts Android share-target POSTs so bulk phrases are not limited by URL length.
  * - Caches Tailwind/Google Fonts dynamically on first visit for offline styling.
  */
 
-const CACHE_NAME = 'vocabvault-shell-v7';
+const CACHE_NAME = 'vocabvault-shell-v8';
+const SHARE_CACHE = 'vocabvault-share-inbox';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -30,7 +32,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key !== CACHE_NAME && key !== SHARE_CACHE)
           .map((key) => caches.delete(key))
       )
     )
@@ -38,12 +40,35 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+async function handleSharePost(request) {
+  const form = await request.formData();
+  const payload = {
+    title: String(form.get('title') || ''),
+    add: String(form.get('add') || form.get('text') || ''),
+    url: String(form.get('url') || ''),
+  };
+  const cache = await caches.open(SHARE_CACHE);
+  await cache.put(
+    'pending-share',
+    new Response(JSON.stringify(payload), {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  );
+  return Response.redirect('./index.html?shared=1', 303);
+}
 
+self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Navigation requests (Share Target ?add=..., Gemini/JSON ?import=..., and App Shortcuts ?action=...)
+  // Android share target POST. GitHub Pages rejects POST, and long GET shares hit its URI limit.
+  if (event.request.method === 'POST' && url.origin === self.location.origin) {
+    event.respondWith(handleSharePost(event.request));
+    return;
+  }
+
+  if (event.request.method !== 'GET') return;
+
+  // Navigation requests (Share Target, Gemini/JSON ?import=..., and App Shortcuts ?action=...)
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)

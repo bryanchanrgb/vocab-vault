@@ -2696,12 +2696,29 @@
     // =========================================================================
     // 9. BOOTSTRAP & ANDROID SHARE TARGET / SHORTCUT HANDLER
     // =========================================================================
+    async function readPendingShare() {
+      if (!window.caches) return null;
+      const cache = await caches.open('vocabvault-share-inbox');
+      const response = await cache.match('pending-share');
+      if (!response) return null;
+      await cache.delete('pending-share');
+      return response.json();
+    }
+
     async function handleIncomingLaunchParams() {
       const params = new URLSearchParams(window.location.search);
       const hashParams = new URLSearchParams(String(window.location.hash || '').replace(/^#/, ''));
+      const pendingShare = params.get('shared') === '1' ? await readPendingShare() : null;
       const rawImport = (params.get('import') || hashParams.get('import') || '').trim();
-      const rawShared = (params.get('add') || params.get('text') || params.get('title') || '').trim();
-      const sharedUrl = (params.get('url') || '').trim();
+      const rawShared = (
+        pendingShare?.add ||
+        pendingShare?.title ||
+        params.get('add') ||
+        params.get('text') ||
+        params.get('title') ||
+        ''
+      ).trim();
+      const sharedUrl = (pendingShare?.url || params.get('url') || '').trim();
       const action = (params.get('action') || '').trim().toLowerCase();
 
       if (!rawImport && !rawShared && !action) return;
