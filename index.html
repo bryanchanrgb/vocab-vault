@@ -602,8 +602,8 @@
     <div class="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between gap-3">
         <div>
-          <h3 class="text-base font-semibold">Gemini add</h3>
-          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">The prompt is generated from the current card schema.</p>
+          <h3 class="text-base font-semibold">LLM add</h3>
+          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">The prompt is generated from the current card schema and works with any LLM.</p>
         </div>
         <button id="btn-close-gemini" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
           <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
@@ -613,9 +613,9 @@
       </div>
 
       <ol class="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-        <li>1. Share or paste the prompt into Gemini and send it. Gemini cannot receive a prompt from its app link alone.</li>
-        <li>2. Tap the VocabVault link Gemini returns. That link opens this app and writes the cards.</li>
-        <li>3. If the link is missing, paste the JSON or Share Gemini’s reply back to VocabVault.</li>
+        <li>1. Copy the prompt into any LLM and send it.</li>
+        <li>2. Copy the LLM reply, return here, and paste it below.</li>
+        <li>3. Import the cards. You can also share the reply back to VocabVault.</li>
       </ol>
 
       <div class="space-y-1.5">
@@ -639,10 +639,10 @@
       </div>
 
       <div class="space-y-1.5">
-        <label for="gemini-json-input" class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Gemini JSON</label>
-        <textarea id="gemini-json-input" rows="6" placeholder="Paste Gemini JSON or the VocabVault import link..."
+        <label for="gemini-json-input" class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">LLM reply</label>
+        <textarea id="gemini-json-input" rows="6" placeholder="Paste the LLM JSON reply..."
           class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-xs focus:border-zinc-500 focus:outline-none"></textarea>
-        <div id="gemini-import-status" class="text-xs text-zinc-500 dark:text-zinc-400">Waiting for Gemini JSON...</div>
+        <div id="gemini-import-status" class="text-xs text-zinc-500 dark:text-zinc-400">Waiting for the LLM reply...</div>
       </div>
 
       <button id="btn-import-gemini-json" type="button" disabled
@@ -967,13 +967,6 @@
       ].join('\n');
     }
 
-    function getAppImportBaseUrl() {
-      const url = new URL('./index.html', window.location.href);
-      url.search = '';
-      url.hash = '';
-      return url.toString();
-    }
-
     function stripSharedUrls(text, sharedUrl) {
       let phrase = String(text || '');
       if (sharedUrl) {
@@ -998,15 +991,26 @@
       return phrase.replace(/^[“”"']+|[“”"']+$/g, '').trim();
     }
 
+    function decodeImportValue(value) {
+      let text = String(value || '').trim();
+      for (let i = 0; i < 3; i++) {
+        if (!text || text.startsWith('[') || text.startsWith('{')) break;
+        try {
+          const decoded = decodeURIComponent(text.replace(/\+/g, '%20'));
+          if (decoded === text) break;
+          text = decoded.trim();
+        } catch (err) {
+          break;
+        }
+      }
+      return text;
+    }
+
     function extractImportPayloadFromText(rawText) {
       const text = String(rawText || '');
       const match = text.match(/[?&#]import=([^&\s#]+)/i);
       if (!match) return '';
-      try {
-        return decodeURIComponent(match[1].replace(/\+/g, '%20'));
-      } catch (err) {
-        return match[1];
-      }
+      return decodeImportValue(match[1]);
     }
 
     function extractJsonPayload(rawText) {
@@ -1021,7 +1025,34 @@
         if (starts.length === 0) throw new Error('No JSON object or array found');
         text = text.slice(Math.min(...starts)).trim();
       }
-      return JSON.parse(text);
+      return JSON.parse(sliceBalancedJson(text));
+    }
+
+    function sliceBalancedJson(text) {
+      const opener = text[0];
+      const closer = opener === '[' ? ']' : '}';
+      let depth = 0;
+      let inString = false;
+      let escape = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inString) {
+          if (escape) escape = false;
+          else if (ch === '\\') escape = true;
+          else if (ch === '"') inString = false;
+          continue;
+        }
+        if (ch === '"') {
+          inString = true;
+          continue;
+        }
+        if (ch === opener) depth++;
+        if (ch === closer) {
+          depth--;
+          if (depth === 0) return text.slice(0, i + 1);
+        }
+      }
+      return text;
     }
 
     function looksLikeCardJson(rawText) {
@@ -1069,11 +1100,24 @@
     }
 
     function parseCardImport(rawText, options = {}) {
+      const candidates = [];
       const importPayload = extractImportPayloadFromText(rawText);
-      const parsed = extractJsonPayload(importPayload || rawText);
-      const items = Array.isArray(parsed) ? parsed : [parsed];
-      if (items.length === 0) throw new Error('JSON contains no cards');
-      return items.map((item, index) => normalizeImportedCard(item, index, options));
+      if (importPayload) candidates.push(importPayload);
+      candidates.push(decodeImportValue(rawText));
+      candidates.push(String(rawText || ''));
+
+      let lastError = new Error('No JSON found');
+      for (const candidate of candidates) {
+        try {
+          const parsed = extractJsonPayload(candidate);
+          const items = Array.isArray(parsed) ? parsed : [parsed];
+          if (items.length === 0) throw new Error('JSON contains no cards');
+          return items.map((item, index) => normalizeImportedCard(item, index, options));
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError;
     }
 
     function buildGeminiPrompt(sourceText) {
@@ -1102,11 +1146,8 @@
         'Captured text:',
         sourceText,
         '',
-        'Reply with two parts only:',
-        '1. The JSON array.',
-        '2. One tappable link in this exact form, with the same JSON array URL-encoded after import=:',
-        `${getAppImportBaseUrl()}?import=URL_ENCODED_JSON_ARRAY`,
-        'The user will tap that link so VocabVault can add the cards directly.',
+        'Reply with only the JSON array. Do not add a URL, markdown fence, or explanation.',
+        'The user will paste that JSON back into VocabVault to add the cards.',
       ].join('\n');
     }
 
@@ -1153,35 +1194,18 @@
       window.open(GEMINI_APP_URL, '_blank', 'noopener');
     }
 
-    async function sendPromptToGemini(prompt) {
-      const copied = await copyPromptText(prompt);
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: 'VocabVault Gemini prompt', text: prompt });
-          showToast('Prompt sent to the share sheet. Choose Gemini.', 'success');
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') {
-            showToast(copied ? 'Prompt copied. Open Gemini and paste it.' : 'Share cancelled', 'info');
-            return;
-          }
-        }
-      }
-      openGeminiApp();
-      showToast(copied ? 'Prompt copied. Paste it into Gemini and send.' : 'Open Gemini and paste the prompt.', copied ? 'success' : 'warn');
-    }
-
     async function startGeminiCapture(phrase) {
       const prompt = buildGeminiPrompt(phrase);
       document.getElementById('gemini-prompt-text').value = prompt;
       document.getElementById('gemini-json-input').value = '';
       pendingGeminiCards = [];
       document.getElementById('btn-import-gemini-json').disabled = true;
-      document.getElementById('gemini-import-status').textContent = 'Waiting for Gemini JSON or import link...';
+      document.getElementById('gemini-import-status').textContent = 'Waiting for the LLM reply...';
       document.getElementById('gemini-import-status').className = 'text-xs text-zinc-500 dark:text-zinc-400';
       closeCaptureModal();
       document.getElementById('modal-gemini').classList.remove('hidden');
-      await sendPromptToGemini(prompt);
+      const copied = await copyPromptText(prompt);
+      showToast(copied ? 'Prompt copied. Paste it into any LLM.' : 'Copy the prompt, then paste it into any LLM.', copied ? 'success' : 'warn');
     }
 
     function validateGeminiJsonInput() {
@@ -1190,7 +1214,7 @@
       const importBtn = document.getElementById('btn-import-gemini-json');
       if (!raw) {
         pendingGeminiCards = [];
-        statusEl.textContent = 'Waiting for Gemini JSON...';
+        statusEl.textContent = 'Waiting for the LLM reply...';
         statusEl.className = 'text-xs text-zinc-500 dark:text-zinc-400';
         importBtn.disabled = true;
         return;
@@ -2476,7 +2500,7 @@
       document.getElementById('btn-copy-gemini-prompt').addEventListener('click', async () => {
         const prompt = document.getElementById('gemini-prompt-text').value;
         const copied = await copyPromptText(prompt);
-        showToast(copied ? 'Gemini prompt copied' : 'Copy failed', copied ? 'success' : 'error');
+        showToast(copied ? 'Prompt copied' : 'Copy failed', copied ? 'success' : 'error');
       });
       document.getElementById('btn-open-gemini').addEventListener('click', openGeminiApp);
       document.getElementById('btn-share-gemini-prompt').addEventListener('click', async () => {
@@ -2499,7 +2523,7 @@
           const added = await importParsedCards(pendingGeminiCards);
           if (added > 0) {
             closeGeminiModal();
-            showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} from Gemini`, 'success');
+            showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} from the LLM reply`, 'success');
           }
         } catch (err) {
           console.error(err);
@@ -2652,9 +2676,9 @@
 
       if (rawImport) {
         try {
-          const cards = parseCardImport(rawImport);
+          const cards = parseCardImport(decodeImportValue(rawImport));
           const added = await importParsedCards(cards);
-          if (added > 0) showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} from Gemini`, 'success');
+          if (added > 0) showToast(`Imported ${added} ${added === 1 ? 'card' : 'cards'} from the LLM reply`, 'success');
         } catch (err) {
           showToast(`Import error: ${err.message}`, 'error');
         }
