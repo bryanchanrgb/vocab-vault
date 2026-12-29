@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>VocabVault — Local PWA Flashcards</title>
+
+  <!-- Mobile Web App / PWA Meta Tags -->
+  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VocabVault" />
+  <meta name="description" content="Standalone local-first Chinese flashcard memory test with transparent IndexedDB storage." />
+
+  <!-- PWA Manifest & Icon (Required for Android Install + Web Share Target) -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+
+  <!-- Inter, Noto Sans SC (for crisp Chinese typography) & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+
+<body class="min-h-[100dvh] bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 font-sans selection:bg-zinc-900/10 dark:selection:bg-white/15 overflow-x-hidden">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Main Mobile-Optimized App Shell -->
+  <div class="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-zinc-50 dark:bg-zinc-950 sm:border-x sm:border-zinc-200/70 sm:dark:border-zinc-800/70">
+
+    <!-- Minimal Frosted Header -->
+    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200/60 dark:border-zinc-800/70 bg-zinc-50/85 dark:bg-zinc-950/85 px-5 py-3.5 backdrop-blur-xl">
+      <div class="flex items-center gap-2.5">
+        <h1 class="text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">VocabVault</h1>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+          <span id="header-db-dot" class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+          <span id="header-db-status" class="tabular-nums">Local</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <!-- Quick Add Card Button -->
+        <button id="btn-quick-add" type="button" title="Add New Card"
+          class="flex h-9 w-9 items-center justify-center rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/80 active:scale-95 transition">
+          <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+        </button>
+
+        <!-- Theme Toggle Button -->
+        <button id="btn-theme-toggle" type="button" title="Toggle Dark/Light Theme"
+          class="flex h-9 w-9 items-center justify-center rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/80 active:scale-95 transition">
+          <svg id="icon-sun" class="hidden h-[17px] w-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="icon-moon" class="h-[17px] w-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content Area -->
+    <main class="flex-1 px-5 pt-6 pb-28">
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: STUDY (SETUP, ACTIVE TEST LOOP, ROUND TRANSITION, SUMMARY) -->
+      <!-- ================================================================= -->
+      <section id="view-study" class="space-y-6">
+
+        <!-- 1A. Session Setup Screen -->
+        <div id="study-setup" class="space-y-5">
+
+          <!-- Whisper-Quiet Priority Summary Strip -->
+          <div class="grid grid-cols-3 divide-x divide-zinc-200/70 dark:divide-zinc-800/80 rounded-2xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 py-3.5">
+            <div class="px-3 text-center">
+              <div class="flex items-center justify-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
+                <span>Missed</span>
+              </div>
+              <div id="stat-missed" class="mt-1 text-xl font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-50">0</div>
+            </div>
+            <div class="px-3 text-center">
+              <div class="flex items-center justify-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                <span class="h-1.5 w-1.5 rounded-full bg-zinc-400 dark:bg-zinc-500"></span>
+                <span>New</span>
+              </div>
+              <div id="stat-unseen" class="mt-1 text-xl font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-50">0</div>
+            </div>
+            <div class="px-3 text-center">
+              <div class="flex items-center justify-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                <span>Known</span>
+              </div>
+              <div id="stat-correct" class="mt-1 text-xl font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-50">0</div>
+            </div>
+          </div>
+
+          <!-- Primary Session Setup Card -->
+          <div class="rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-6 shadow-xs space-y-6">
+
+            <!-- Multiclass Label Filter Scope -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Labels</label>
+                <span id="setup-available-hint" class="text-xs tabular-nums text-zinc-400 dark:text-zinc-500">0 cards</span>
+              </div>
+              <div id="setup-label-pills" class="flex flex-wrap gap-1.5">
+                <!-- Dynamically populated (multi-select) -->
+              </div>
+            </div>
+
+            <!-- Draw Count Segmented Control -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Draw Count</label>
+                <input id="input-custom-draw" type="number" min="1" max="500" placeholder="Custom"
+                  class="w-20 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-2.5 py-1 text-right text-xs font-medium tabular-nums placeholder:text-zinc-400 focus:border-zinc-400 dark:focus:border-zinc-600 focus:outline-none" />
+              </div>
+              <div class="grid grid-cols-4 gap-1 rounded-2xl bg-zinc-100/90 dark:bg-zinc-800/70 p-1" id="draw-count-presets">
+                <button type="button" data-count="5" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold tabular-nums transition active:scale-[0.98]">5</button>
+                <button type="button" data-count="10" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold tabular-nums transition active:scale-[0.98]">10</button>
+                <button type="button" data-count="20" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold tabular-nums transition active:scale-[0.98]">20</button>
+                <button type="button" data-count="all" class="draw-preset-btn rounded-xl py-2 text-xs font-semibold transition active:scale-[0.98]">All</button>
+              </div>
+            </div>
+
+            <!-- Primary Monochrome CTA -->
+            <button id="btn-start-session" type="button"
+              class="w-full flex items-center justify-center gap-2 rounded-2xl bg-zinc-900 dark:bg-zinc-100 px-5 py-3.5 text-sm font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none transition">
+              <span>Start Memory Test</span>
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Progressive Disclosure: Session Options & Priority Queue -->
+          <div class="space-y-2.5">
+            <details class="group rounded-2xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white/70 dark:bg-zinc-900/40 px-4 py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 select-none">
+                <span>Test Options</span>
+                <svg class="h-4 w-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </summary>
+              <div class="mt-3.5 space-y-3 border-t border-zinc-100 dark:border-zinc-800/80 pt-3.5">
+                <label class="flex items-center justify-between gap-3 cursor-pointer">
+                  <div>
+                    <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Preserve First-Try Miss</div>
+                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Keep <code class="font-mono text-[10px]">lastCorrect=false</code> on retry clear</div>
+                  </div>
+                  <input id="toggle-preserve-miss" type="checkbox" checked class="h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100" />
+                </label>
+              </div>
+            </details>
+
+            <details class="group rounded-2xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white/70 dark:bg-zinc-900/40 px-4 py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 select-none">
+                <span>Next Up Queue</span>
+                <svg class="h-4 w-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </summary>
+              <div class="mt-3 border-t border-zinc-100 dark:border-zinc-800/80 pt-3 space-y-1.5">
+                <div class="text-[11px] text-zinc-400 dark:text-zinc-500">Order: Missed → New → Oldest Known</div>
+                <div id="setup-queue-preview" class="space-y-1.5 text-xs"></div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 1B. Active Flashcard Test Loop (Full-Screen Overlay) -->
+        <div id="study-active" class="hidden fixed inset-0 z-40 bg-zinc-50 dark:bg-zinc-950">
+          <div class="mx-auto flex h-[100dvh] w-full max-w-md flex-col justify-between gap-5 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+
+            <!-- Minimal Top Session Bar -->
+            <div class="shrink-0 space-y-3">
+              <div class="flex items-center justify-between">
+                <button id="btn-exit-session" type="button"
+                  class="inline-flex items-center gap-1 rounded-full px-2 py-1 -ml-2 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                  </svg>
+                  <span>Exit</span>
+                </button>
+
+                <div class="flex items-center gap-2.5 text-xs font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span id="badge-round">Round 1</span>
+                  <span class="text-zinc-300 dark:text-zinc-700">·</span>
+                  <span id="badge-remaining">0 left</span>
+                  <span id="badge-forgotten" class="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">0 missed</span>
+                </div>
+              </div>
+
+              <!-- Hairline Progress Bar -->
+              <div class="h-1 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800">
+                <div id="session-progress-bar" class="h-full rounded-full bg-zinc-900 dark:bg-zinc-100 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Spacious Full-Screen 3D Flip & Swipe Flashcard Stage -->
+            <div id="flashcard-stage" class="relative flex flex-1 min-h-0 w-full items-center justify-center select-none touch-pan-y">
+
+              <!-- Subtle Live Swipe Direction Indicators -->
+              <div id="swipe-pill-forgot" class="pointer-events-none absolute left-3 top-6 z-20 rounded-full bg-rose-600 px-3 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-100">
+                Forgot
+              </div>
+              <div id="swipe-pill-remembered" class="pointer-events-none absolute right-3 top-6 z-20 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-100">
+                Remembered
+              </div>
+
+              <!-- Drag Transform Wrapper (separate from 3D flip transform) -->
+              <div id="flashcard-drag-layer" class="h-full max-h-[520px] min-h-[300px] w-full [perspective:1200px] will-change-transform">
+                <div id="flashcard-inner"
+                  class="relative h-full w-full cursor-pointer transition-transform duration-500 [transform-style:preserve-3d]">
+
+                  <!-- FRONT FACE (Always English, No Notes) -->
+                  <div class="absolute inset-0 flex flex-col justify-between rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 shadow-sm [backface-visibility:hidden]">
+                    <div class="flex items-start justify-between gap-2">
+                      <div id="card-front-labels" class="flex flex-wrap gap-1"></div>
+                      <span id="card-front-meta" class="shrink-0 text-[11px] font-medium">Status</span>
+                    </div>
+
+                    <div class="my-auto py-8 text-center space-y-3">
+                      <div class="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400 dark:text-zinc-500">English</div>
+                      <div id="card-front-text" class="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950 dark:text-white break-words leading-snug">
+                        —
+                      </div>
+                    </div>
+
+                    <div class="text-center text-xs text-zinc-400 dark:text-zinc-500">
+                      Tap to reveal Chinese · Swipe anytime
+                    </div>
+                  </div>
+
+                  <!-- BACK FACE (Revealed Chinese Translation + Optional Notes) -->
+                  <div class="absolute inset-0 flex flex-col justify-between rounded-3xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-7 shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                    <div class="flex items-center justify-between gap-2">
+                      <span id="card-back-prompt-echo" class="truncate text-xs font-medium text-zinc-400 dark:text-zinc-500">English</span>
+                      <span id="card-back-retry-badge" class="hidden rounded-full bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">Redraw</span>
+                    </div>
+
+                    <div class="my-auto py-6 text-center space-y-4">
+                      <div class="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400 dark:text-zinc-500">Chinese</div>
+                      <div id="card-back-text" class="text-4xl sm:text-5xl font-semibold tracking-wide text-zinc-950 dark:text-white break-words leading-snug">
+                        —
+                      </div>
+                      <p id="card-back-notes" class="hidden mx-auto max-w-xs text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed"></p>
+                    </div>
+
+                    <div class="text-center text-[11px] text-zinc-400 dark:text-zinc-500">
+                      Tap to flip back · Swipe left or right
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+
+            <!-- Always-Available Grading Controls Below Card -->
+            <div class="shrink-0">
+              <div id="grading-buttons" class="grid grid-cols-2 gap-3">
+                <button id="btn-mark-forgot" type="button"
+                  class="flex flex-col items-center justify-center rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-3.5 px-3 hover:border-rose-300 dark:hover:border-rose-800 hover:bg-rose-50/50 dark:hover:bg-rose-950/30 active:scale-[0.98] transition">
+                  <span class="text-sm font-semibold text-rose-600 dark:text-rose-400">Forgot</span>
+                  <span class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">Redraw later</span>
+                </button>
+
+                <button id="btn-mark-remembered" type="button"
+                  class="flex flex-col items-center justify-center rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-3.5 px-3 hover:border-emerald-300 dark:hover:border-emerald-800 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 active:scale-[0.98] transition">
+                  <span class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">Remembered</span>
+                  <span class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">Clear card</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1C. Forgotten Pile Redraw Transition Card (Full-Screen Overlay) -->
+        <div id="study-round-transition" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 px-5">
+          <div class="w-full max-w-md rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 text-center shadow-xs space-y-5">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </div>
+            <div>
+              <h2 id="transition-title" class="text-lg font-semibold tracking-tight">Round 1 Complete</h2>
+              <p id="transition-desc" class="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+                3 cards in your forgotten pile.
+              </p>
+            </div>
+            <div id="transition-missed-preview" class="flex flex-wrap justify-center gap-1.5"></div>
+            <div class="pt-2 flex flex-col gap-2">
+              <button id="btn-start-redraw" type="button"
+                class="w-full rounded-2xl bg-zinc-900 dark:bg-zinc-100 py-3.5 text-sm font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
+                Redraw Forgotten Pile
+              </button>
+              <button id="btn-stop-early" type="button"
+                class="w-full rounded-2xl py-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 transition">
+                Stop &amp; Return
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1D. Session Complete Summary -->
+        <div id="study-complete" class="hidden rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-7 text-center shadow-xs space-y-6">
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-lg font-semibold tracking-tight">Session Cleared</h2>
+            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Updated draw timestamps in IndexedDB. Loop state discarded.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 divide-x divide-zinc-200/70 dark:divide-zinc-800 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 py-3">
+            <div>
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Drawn</div>
+              <div id="summary-total" class="mt-0.5 text-lg font-semibold tabular-nums">0</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">1st Try</div>
+              <div id="summary-accuracy" class="mt-0.5 text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">100%</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Rounds</div>
+              <div id="summary-rounds" class="mt-0.5 text-lg font-semibold tabular-nums">1</div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <button id="btn-draw-next-batch" type="button"
+              class="w-full rounded-2xl bg-zinc-900 dark:bg-zinc-100 py-3.5 text-sm font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
+              Draw Next Batch
+            </button>
+            <button id="btn-back-to-setup" type="button"
+              class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 py-3 text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 active:scale-[0.98] transition">
+              Back to Setup
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: MANAGE CARDS (SEARCH, ADD, EDIT, DELETE, BULK JSON PASTE) -->
+      <!-- ================================================================= -->
+      <section id="view-manage" class="hidden space-y-5">
+
+        <!-- Minimal Action Row -->
+        <div class="flex items-center gap-2">
+          <button id="btn-open-add-modal" type="button"
+            class="flex-1 flex items-center justify-center gap-1.5 rounded-2xl bg-zinc-900 dark:bg-zinc-100 px-3.5 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Add Card</span>
+          </button>
+
+          <button id="btn-open-bulk-modal" type="button"
+            class="flex-1 flex items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 active:scale-[0.98] transition">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            <span>Bulk JSON</span>
+          </button>
+        </div>
+
+        <!-- Search & Clean Filter Bar -->
+        <div class="space-y-2.5">
+          <div class="relative">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input id="manage-search" type="search" placeholder="Search Chinese, pinyin, or meaning..."
+              class="w-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-10 pr-4 py-2.5 text-sm placeholder:text-zinc-400 focus:border-zinc-400 dark:focus:border-zinc-600 focus:outline-none" />
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="manage-filter-status"
+              class="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 focus:border-zinc-400 focus:outline-none">
+              <option value="all">All Status</option>
+              <option value="missed">Missed</option>
+              <option value="unseen">New</option>
+              <option value="correct">Known</option>
+            </select>
+
+            <select id="manage-filter-label"
+              class="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 focus:border-zinc-400 focus:outline-none">
+              <option value="all">All Labels</option>
+            </select>
+
+            <span id="manage-count-label" class="ml-auto shrink-0 text-xs tabular-nums text-zinc-400 dark:text-zinc-500">0</span>
+          </div>
+        </div>
+
+        <!-- Cards List Container -->
+        <div id="manage-card-list" class="divide-y divide-zinc-200/70 dark:divide-zinc-800/80 rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 overflow-hidden">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 3: DB INSPECTOR (FULL TRANSPARENCY FOR USER-MAINTAINER)       -->
+      <!-- ================================================================= -->
+      <section id="view-db" class="hidden space-y-5">
+
+        <!-- Storage & Engine Telemetry -->
+        <div class="rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold">IndexedDB Inspector</h2>
+              <p class="text-[11px] font-mono text-zinc-400 dark:text-zinc-500">VocabVaultDB (v2) · cards</p>
+            </div>
+            <span id="db-persist-badge" class="rounded-full border border-zinc-200 dark:border-zinc-700 px-2.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">Checking</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 p-3.5">
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Records</div>
+              <div id="db-stat-count" class="mt-1 text-base font-semibold font-mono tabular-nums">0</div>
+            </div>
+            <div class="rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 p-3.5">
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Storage Used</div>
+              <div id="db-stat-usage" class="mt-1 text-base font-semibold font-mono tabular-nums">—</div>
+            </div>
+          </div>
+
+          <button id="btn-request-persist" type="button"
+            class="w-full rounded-xl border border-zinc-200/80 dark:border-zinc-800 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 active:scale-[0.99] transition">
+            Request Persistent Storage
+          </button>
+        </div>
+
+        <!-- Backup & Portability -->
+        <div class="rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 space-y-3">
+          <h3 class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Backup &amp; Restore</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-export-json" type="button"
+              class="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 px-3 text-xs font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download JSON</span>
+            </button>
+
+            <button id="btn-copy-json" type="button"
+              class="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 py-2.5 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 active:scale-[0.98] transition">
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>Copy JSON</span>
+            </button>
+          </div>
+
+          <label class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 py-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Import Backup .json</span>
+            <input id="input-import-file" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Live Raw DB Inspector -->
+        <div class="rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Raw Store Snapshot</h3>
+            <span id="db-raw-bytes" class="font-mono text-[11px] text-zinc-400">0 B</span>
+          </div>
+          <pre id="db-raw-viewer" class="max-h-64 overflow-auto rounded-2xl bg-zinc-950 p-4 font-mono text-[11px] leading-relaxed text-zinc-300 select-all"></pre>
+        </div>
+
+        <!-- Maintenance Actions (Collapsed by Default to Reduce Visual Clutter) -->
+        <details class="group rounded-3xl border border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 px-5 py-4">
+          <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 select-none">
+            <span>Maintenance &amp; Reset</span>
+            <svg class="h-4 w-4 text-zinc-400 transition-transform duration-200 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div class="mt-4 space-y-2 border-t border-zinc-100 dark:border-zinc-800 pt-4">
+            <button id="btn-seed-demo" type="button"
+              class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 transition">
+              Append Chinese Starter Pack (6 Cards)
+            </button>
+            <button id="btn-reset-history" type="button"
+              class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 transition">
+              Reset Draw Dates &amp; Correctness
+            </button>
+            <button id="btn-wipe-db" type="button"
+              class="w-full rounded-xl border border-rose-200 dark:border-rose-900/70 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+              Wipe All Cards from IndexedDB
+            </button>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <!-- Minimal Airy Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/90 dark:bg-zinc-950/90 backdrop-blur-xl px-6 py-2">
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-tab="study"
+          class="nav-tab-btn flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+          </svg>
+          <span>Test</span>
+        </button>
+
+        <button type="button" data-tab="manage"
+          class="nav-tab-btn flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+          </svg>
+          <span>Cards</span>
+        </button>
+
+        <button type="button" data-tab="db"
+          class="nav-tab-btn flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 5.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
+          </svg>
+          <span>DB</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 1: ADD / EDIT SINGLE CARD                                      -->
+  <!-- =================================================================== -->
+  <div id="modal-card" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-card-title" class="text-base font-semibold">Add Flashcard</h3>
+        <button id="btn-close-card-modal" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-card" class="space-y-4">
+        <input type="hidden" id="field-card-id" />
+
+        <!-- Contextual banner shown when opened from Android Share Sheet -->
+        <div id="modal-shared-banner" class="hidden flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 px-3 py-2 text-[11px] text-zinc-600 dark:text-zinc-300">
+          <span>Captured from Share Sheet</span>
+          <button id="btn-swap-fields" type="button" class="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-2">
+            Swap fields
+          </button>
+        </div>
+
+        <div>
+          <label for="field-term" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Chinese Term</label>
+          <input id="field-term" type="text" required placeholder="e.g., 缘分"
+            class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2.5 text-base font-medium focus:border-zinc-500 focus:outline-none" />
+        </div>
+
+        <div>
+          <label for="field-translation" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">English Meaning</label>
+          <input id="field-translation" type="text" required placeholder="e.g., Fate; serendipitous connection"
+            class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2.5 text-sm focus:border-zinc-500 focus:outline-none" />
+        </div>
+
+        <div>
+          <label for="field-label-input" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Labels (0 or more)</label>
+          <div id="modal-labels-chips" class="mb-2 flex flex-wrap gap-1.5 empty:hidden"></div>
+          <div class="flex gap-2">
+            <input id="field-label-input" type="text" placeholder="Type label, press Enter or comma"
+              class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2 text-sm focus:border-zinc-500 focus:outline-none" />
+            <button id="btn-add-label-chip" type="button"
+              class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 transition">
+              Add
+            </button>
+          </div>
+          <div id="modal-labels-suggestions" class="mt-2 flex flex-wrap gap-1.5 empty:hidden"></div>
+        </div>
+
+        <div>
+          <label for="field-notes" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Pinyin / Notes (Optional)</label>
+          <textarea id="field-notes" rows="2" placeholder="e.g., yuánfèn — 我们很有缘分"
+            class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-3.5 py-2 text-sm focus:border-zinc-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-cancel-card"
+            class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+            Cancel
+          </button>
+          <button type="submit"
+            class="flex-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 active:scale-[0.98] transition">
+            Save Card
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 2: BULK ADD VIA JSON SCHEMA PASTE                              -->
+  <!-- =================================================================== -->
+  <div id="modal-bulk" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-0 sm:p-4">
+    <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold">Bulk Import JSON</h3>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">Paste an array of flashcards</p>
+        </div>
+        <button id="btn-close-bulk-modal" type="button" class="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Schema Helper Box -->
+      <div class="rounded-2xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800 p-3.5 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Schema</span>
+          <button id="btn-insert-json-sample" type="button" class="text-[11px] font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-2">
+            Insert Chinese Example
+          </button>
+        </div>
+        <pre class="overflow-x-auto font-mono text-[10px] text-zinc-600 dark:text-zinc-300">[
+  { "term": "加油", "translation": "Keep going", "labels": ["Daily", "Spoken"], "notes": "jiāyóu" }
+]</pre>
+      </div>
+
+      <!-- JSON Paste Textarea -->
+      <div class="space-y-1.5">
+        <textarea id="bulk-json-input" rows="7" placeholder="Paste JSON array here..."
+          class="w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5 font-mono text-xs focus:border-zinc-500 focus:outline-none"></textarea>
+        <div id="bulk-validation-status" class="text-xs text-zinc-500 dark:text-zinc-400">Waiting for JSON input...</div>
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer">
+        <input id="bulk-skip-duplicates" type="checkbox" checked class="h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100" />
+        <span>Skip cards whose exact term already exists</span>
+      </label>
+
+      <div class="flex items-center gap-2.5 pt-1">
+        <button id="btn-cancel-bulk" type="button"
+          class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-sm font-medium text-zinc-600 dark:text-zinc-300">
+          Cancel
+        </button>
+        <button id="btn-commit-bulk" type="button" disabled
+          class="flex-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 disabled:opacity-35 disabled:pointer-events-none active:scale-[0.98] transition">
+          Import Cards
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 3: CUSTOM CONFIRMATION DIALOG (REPLACES NATIVE confirm())      -->
+  <!-- =================================================================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-xs rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl space-y-5">
+      <div>
+        <h3 id="confirm-title" class="text-base font-semibold">Confirm Action</h3>
+        <p id="confirm-message" class="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed"></p>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-confirm-cancel" type="button"
+          class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 py-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+          Cancel
+        </button>
+        <button id="btn-confirm-ok" type="button"
+          class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 py-2.5 text-xs font-semibold text-white">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- APPLICATION LOGIC (INDEXEDDB LAYER + STUDY LOOP + UI CONTROLLER)     -->
+  <!-- =================================================================== -->
+  <script>
+    /**
+     * VocabVault — Local-First PWA Prototype
+     * ---------------------------------------------------------
+     * Storage Engine: Native IndexedDB (zero external DB dependencies)
+     * Persistent Schema (ObjectStore: "cards", DB v2):
+     *   - id: number (autoIncrement primary key)
+     *   - term: string (required)
+     *   - translation: string (required)
+     *   - labels: string[] (0 or more multiclass category labels)
+     *   - notes: string (optional)
+     *   - lastDrawnAt: string | null (ISO timestamp)
+     *   - lastCorrect: boolean | null (true | false | null if unseen)
+     *   - createdAt: string (ISO timestamp)
+     *
+     * Ephemeral Loop State (kept in RAM only, never saved to DB):
+     *   - activeQueue: Card[]
+     *   - forgottenPile: Card[]
+     *   - firstTryMissIds: Set<number>
+     */
+
+    // =========================================================================
+    // 1. PWA SERVICE WORKER REGISTRATION (Enables Android Install + Offline)
+    // =========================================================================
+    (function registerServiceWorker() {
+      if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+            console.warn('Service worker registration skipped:', err);
+          });
+        });
+      }
+    })();
+
+    // =========================================================================
+    // 2. INDEXEDDB WRAPPER (TRANSPARENT, PROMISE-BASED, SELF-CONTAINED)
+    // =========================================================================
+    const DB_NAME = 'VocabVaultDB';
+    const DB_VERSION = 2;
+    const STORE_NAME = 'cards';
+    const UNLABELED_TOKEN = '__unlabeled__';
+
+    /**
+     * Normalize multiclass labels into a clean, deduplicated string[].
+     * Supports string[], comma-separated strings, empty/missing values (0 labels),
+     * and legacy single `deck` fields from v1 backups.
+     */
+    function normalizeLabels(rawLabels, legacyDeck) {
+      let items = [];
+      if (Array.isArray(rawLabels)) {
+        items = rawLabels;
+      } else if (typeof rawLabels === 'string') {
+        items = rawLabels.split(',');
+      } else if (typeof legacyDeck === 'string' && legacyDeck.trim()) {
+        items = legacyDeck.split(',');
+      }
+
+      const seen = new Set();
+      const result = [];
+      for (const item of items) {
+        const clean = String(item ?? '').trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push(clean);
+        }
+      }
+      return result;
+    }
+
+    /** Safely read a card's normalized labels array */
+    function getCardLabels(card) {
+      return Array.isArray(card.labels) ? card.labels : normalizeLabels(card.labels, card.deck);
+    }
+
+    const CardDB = {
+      db: null,
+
+      /** Open or initialize the local IndexedDB database (with v1 -> v2 migration) */
+      init() {
+        return new Promise((resolve, reject) => {
+          if (this.db) return resolve(this.db);
+
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            const tx = event.target.transaction;
+            const oldVersion = event.oldVersion;
+
+            let store;
+            if (oldVersion < 1 || !db.objectStoreNames.contains(STORE_NAME)) {
+              store = db.createObjectStore(STORE_NAME, {
+                keyPath: 'id',
+                autoIncrement: true,
+              });
+              // Indexes for fast filtering & transparent inspection
+              store.createIndex('term', 'term', { unique: false });
+              store.createIndex('labels', 'labels', { unique: false, multiEntry: true });
+              store.createIndex('lastDrawnAt', 'lastDrawnAt', { unique: false });
+              store.createIndex('lastCorrect', 'lastCorrect', { unique: false });
+            } else {
+              store = tx.objectStore(STORE_NAME);
+            }
+
+            // Migrate v1 (single `deck` string) -> v2 (multiclass `labels` string[])
+            if (oldVersion >= 1 && oldVersion < 2) {
+              if (store.indexNames.contains('deck')) {
+                store.deleteIndex('deck');
+              }
+              if (!store.indexNames.contains('labels')) {
+                store.createIndex('labels', 'labels', { unique: false, multiEntry: true });
+              }
+              store.openCursor().onsuccess = (e) => {
+                const cursor = e.target.result;
+                if (!cursor) return;
+                const rec = cursor.value;
+                const labels = normalizeLabels(rec.labels, rec.deck);
+                const { deck, ...rest } = rec;
+                cursor.update({ ...rest, labels });
+                cursor.continue();
+              };
+            }
+          };
+
+          request.onsuccess = (event) => {
+            this.db = event.target.result;
+            resolve(this.db);
+          };
+
+          request.onerror = (event) => {
+            reject(event.target.error || new Error('Failed to open IndexedDB'));
+          };
+        });
+      },
+
+      /** Helper to execute a single transaction safely */
+      async _tx(mode, callback) {
+        const db = await this.init();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, mode);
+          const store = tx.objectStore(STORE_NAME);
+          let result;
+          try {
+            result = callback(store, tx);
+          } catch (err) {
+            return reject(err);
+          }
+          tx.oncomplete = () => resolve(result && 'result' in result ? result.result : result);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
+        });
+      },
+
+      /** Fetch all cards from IndexedDB */
+      async getAll() {
+        return this._tx('readonly', (store) => store.getAll());
+      },
+
+      /** Insert a new card */
+      async add(cardData) {
+        const record = {
+          term: String(cardData.term || '').trim(),
+          translation: String(cardData.translation || '').trim(),
+          labels: normalizeLabels(cardData.labels, cardData.deck),
+          notes: String(cardData.notes || '').trim(),
+          lastDrawnAt: cardData.lastDrawnAt ?? null,
+          lastCorrect: typeof cardData.lastCorrect === 'boolean' ? cardData.lastCorrect : null,
+          createdAt: cardData.createdAt || new Date().toISOString(),
+        };
+        return this._tx('readwrite', (store) => store.add(record));
+      },
+
+      /** Update an existing card by id */
+      async put(card) {
+        const { deck, ...rest } = card;
+        return this._tx('readwrite', (store) =>
+          store.put({
+            ...rest,
+            labels: normalizeLabels(card.labels, deck),
+          })
+        );
+      },
+
+      /** Bulk insert an array of normalized cards in one atomic transaction */
+      async bulkAdd(cardsArray) {
+        const db = await this.init();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          let added = 0;
+          for (const item of cardsArray) {
+            store.add({
+              term: String(item.term || '').trim(),
+              translation: String(item.translation || '').trim(),
+              labels: normalizeLabels(item.labels, item.deck),
+              notes: String(item.notes || '').trim(),
+              lastDrawnAt: item.lastDrawnAt ?? null,
+              lastCorrect: typeof item.lastCorrect === 'boolean' ? item.lastCorrect : null,
+              createdAt: item.createdAt || new Date().toISOString(),
+            });
+            added++;
+          }
+          tx.oncomplete = () => resolve(added);
+          tx.onerror = () => reject(tx.error);
+        });
+      },
+
+      /** Delete a single card by id */
+      async delete(id) {
+        return this._tx('readwrite', (store) => store.delete(Number(id)));
+      },
+
+      /** Reset only lastDrawnAt & lastCorrect for every card */
+      async resetAllHistory() {
+        const all = await this.getAll();
+        const db = await this.init();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          for (const c of all) {
+            store.put({ ...c, lastDrawnAt: null, lastCorrect: null });
+          }
+          tx.oncomplete = () => resolve(all.length);
+          tx.onerror = () => reject(tx.error);
+        });
+      },
+
+      /** Clear the entire object store */
+      async clear() {
+        return this._tx('readwrite', (store) => store.clear());
+      },
+    };
+
+    // Starter Chinese vocabulary pack seeded only on very first launch when DB is completely empty
+    const DEMO_CARDS = [
+      { term: '缘分', translation: 'Fate; serendipitous connection', labels: ['Daily', 'Culture'], notes: 'yuánfèn — 我们很有缘分 (We are meant to cross paths)' },
+      { term: '热闹', translation: 'Lively; bustling with warmth and energy', labels: ['Daily', 'Social'], notes: 'rènao — 夜市非常热闹 (The night market is super lively)' },
+      { term: '顺便', translation: 'Conveniently; while you are at it', labels: ['Daily', 'Spoken'], notes: 'shùnbiàn — 顺便帮我买杯咖啡 (Grab me a coffee while you’re at it)' },
+      { term: '地道', translation: 'Authentic; genuine (food or accent)', labels: ['Food', 'Daily'], notes: 'dìdao — 这家餐厅的菜很地道 (This restaurant’s food is very authentic)' },
+      { term: '马马虎虎', translation: 'So-so; careless or mediocre', labels: ['Idioms', 'Spoken'], notes: 'mǎmǎhūhū — Literally "horse-horse tiger-tiger"' },
+      { term: '一举两得', translation: 'Kill two birds with one stone', labels: ['Idioms'], notes: 'yījǔ-liǎngdé — One action achieves two goals' },
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE (DB CACHE + EPHEMERAL MEMORY LOOP)
+    // =========================================================================
+    const state = {
+      cards: [],
+      activeTab: 'study',
+      selectedLabels: [], // Multiclass filter: empty = all cards; otherwise matches ANY selected label (or UNLABELED_TOKEN)
+      drawCount: 10, // number or 'all'
+      preserveFirstMiss: true,
+
+      // Ephemeral flashcard test loop (NOT persisted to IndexedDB)
+      session: {
+        active: false,
+        round: 1,
+        initialTotal: 0,
+        activeQueue: [],      // Cards currently waiting in this round
+        forgottenPile: [],    // Cards marked "Forgot" to be redrawn next round
+        clearedCount: 0,
+        firstTryMissIds: new Set(),
+        seenThisSessionIds: new Set(),
+        currentCard: null,
+        isRevealed: false,
+        isGrading: false,
+      },
+    };
+
+    // =========================================================================
+    // 4. PRIORITY SORTING & HELPER UTILITIES
+    // =========================================================================
+
+    /**
+     * Prioritizes cards for drawing:
+     *   Tier 0: Previously missed (lastCorrect === false) -> oldest lastDrawnAt first
+     *   Tier 1: Never drawn (lastDrawnAt === null)        -> oldest createdAt first
+     *   Tier 2: Previously correct (lastCorrect === true) -> oldest lastDrawnAt first
+     */
+    function sortByDrawPriority(cards) {
+      const tierOf = (c) => {
+        if (c.lastCorrect === false) return 0;
+        if (c.lastDrawnAt === null || c.lastCorrect === null) return 1;
+        return 2;
+      };
+
+      return [...cards].sort((a, b) => {
+        const tierDiff = tierOf(a) - tierOf(b);
+        if (tierDiff !== 0) return tierDiff;
+
+        const timeA = a.lastDrawnAt ? new Date(a.lastDrawnAt).getTime() : new Date(a.createdAt || 0).getTime();
+        const timeB = b.lastDrawnAt ? new Date(b.lastDrawnAt).getTime() : new Date(b.createdAt || 0).getTime();
+        return timeA - timeB;
+      });
+    }
+
+    /** Fisher-Yates shuffle for redrawing the forgotten pile */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    /** Format ISO date cleanly for mobile badges */
+    function formatRelativeDate(iso) {
+      if (!iso) return 'Never drawn';
+      const diffMs = Date.now() - new Date(iso).getTime();
+      const mins = Math.floor(diffMs / 60000);
+      if (mins < 1) return 'Just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      if (days < 7) return `${days}d ago`;
+      return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    /** Escape HTML to safely render user terms & notes */
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /** Safe clipboard copy compatible with iFrame & mobile browsers */
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      textarea.setSelectionRange(0, textarea.value.length);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(textarea);
+      return ok;
+    }
+
+    /** Non-blocking toast message */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warn: 'bg-amber-500 text-white',
+      };
+      el.className = `pointer-events-auto rounded-full px-4 py-2 text-center text-xs font-medium shadow-lg transition-all duration-300 translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    /** Custom confirmation modal (replaces native confirm()) */
+    let confirmResolver = null;
+    function askConfirm(title, message, okLabel = 'Confirm') {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('btn-confirm-ok').textContent = okLabel;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+      });
+    }
+
+    function closeConfirm(result) {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      if (confirmResolver) {
+        confirmResolver(result);
+        confirmResolver = null;
+      }
+    }
+
+    // =========================================================================
+    // 5. THEME MANAGEMENT
+    // =========================================================================
+    function initTheme() {
+      const saved = localStorage.getItem('vocabvault_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const useDark = saved ? saved === 'dark' : prefersDark;
+      applyTheme(useDark);
+    }
+
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+      localStorage.setItem('vocabvault_theme', isDark ? 'dark' : 'light');
+    }
+
+    // =========================================================================
+    // 6. DATA REFRESH & VIEW RENDERERS
+    // =========================================================================
+    async function refreshFromDB() {
+      state.cards = await CardDB.getAll();
+      document.getElementById('header-db-status').textContent = `${state.cards.length} local`;
+      if (state.activeTab === 'study' && !state.session.active) renderStudySetup();
+      if (state.activeTab === 'manage') renderManageView();
+      if (state.activeTab === 'db') renderDBInspector();
+    }
+
+    function getUniqueLabels() {
+      const set = new Set();
+      for (const c of state.cards) {
+        for (const label of getCardLabels(c)) {
+          set.add(label);
+        }
+      }
+      return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }
+
+    function hasUnlabeledCards() {
+      return state.cards.some((c) => getCardLabels(c).length === 0);
+    }
+
+    function getScopedCards() {
+      if (state.selectedLabels.length === 0) return state.cards;
+      return state.cards.filter((c) => {
+        const labels = getCardLabels(c);
+        if (labels.length === 0) {
+          return state.selectedLabels.includes(UNLABELED_TOKEN);
+        }
+        return labels.some((l) => state.selectedLabels.includes(l));
+      });
+    }
+
+    /** Switch active bottom navigation tab */
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['study', 'manage', 'db'].forEach((t) => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-zinc-950', active);
+        btn.classList.toggle('dark:text-zinc-50', active);
+        btn.classList.toggle('text-zinc-400', !active);
+        btn.classList.toggle('dark:text-zinc-500', !active);
+      });
+
+      if (tabName === 'db') renderDBInspector();
+      if (tabName === 'manage') renderManageView();
+      if (tabName === 'study' && !state.session.active) renderStudySetup();
+    }
+
+    // --- 6A. Render Study Setup ---
+    function renderStudySetup() {
+      const labels = getUniqueLabels();
+      const unlabeledExist = hasUnlabeledCards();
+
+      // Prune any selected labels that no longer exist in the DB
+      state.selectedLabels = state.selectedLabels.filter((sel) =>
+        sel === UNLABELED_TOKEN ? unlabeledExist : labels.includes(sel)
+      );
+
+      const scoped = getScopedCards();
+      const missed = scoped.filter((c) => c.lastCorrect === false).length;
+      const unseen = scoped.filter((c) => c.lastDrawnAt === null || c.lastCorrect === null).length;
+      const correct = scoped.filter((c) => c.lastCorrect === true).length;
+
+      document.getElementById('stat-missed').textContent = missed;
+      document.getElementById('stat-unseen').textContent = unseen;
+      document.getElementById('stat-correct').textContent = correct;
+
+      const filterSuffix = state.selectedLabels.length > 0 ? ` · ${state.selectedLabels.length} selected` : '';
+      document.getElementById('setup-available-hint').textContent = `${scoped.length} available${filterSuffix}`;
+
+      // Multiclass Label Filter Pills (Tap to toggle multiple)
+      const pillsEl = document.getElementById('setup-label-pills');
+      const isAllSelected = state.selectedLabels.length === 0;
+      const activeCls = 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-900 dark:border-zinc-100';
+      const idleCls = 'bg-zinc-50 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 border-zinc-200/80 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200';
+
+      const pillParts = [
+        `<button type="button" data-label="all" class="label-pill rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${isAllSelected ? activeCls : idleCls}">All <span class="opacity-55 ml-0.5 tabular-nums">${state.cards.length}</span></button>`,
+      ];
+
+      for (const l of labels) {
+        const isSelected = state.selectedLabels.includes(l);
+        const count = state.cards.filter((c) => getCardLabels(c).includes(l)).length;
+        pillParts.push(
+          `<button type="button" data-label="${escapeHtml(l)}" class="label-pill rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${isSelected ? activeCls : idleCls}">${escapeHtml(l)} <span class="opacity-55 ml-0.5 tabular-nums">${count}</span></button>`
+        );
+      }
+
+      if (unlabeledExist) {
+        const isSelected = state.selectedLabels.includes(UNLABELED_TOKEN);
+        const count = state.cards.filter((c) => getCardLabels(c).length === 0).length;
+        pillParts.push(
+          `<button type="button" data-label="${UNLABELED_TOKEN}" class="label-pill rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${isSelected ? activeCls : idleCls}">Unlabeled <span class="opacity-55 ml-0.5 tabular-nums">${count}</span></button>`
+        );
+      }
+
+      pillsEl.innerHTML = pillParts.join('');
+
+      // Draw count segmented control highlight
+      document.querySelectorAll('.draw-preset-btn').forEach((btn) => {
+        const val = btn.dataset.count === 'all' ? 'all' : Number(btn.dataset.count);
+        const active = state.drawCount === val;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('dark:bg-zinc-950', active);
+        btn.classList.toggle('text-zinc-950', active);
+        btn.classList.toggle('dark:text-zinc-50', active);
+        btn.classList.toggle('shadow-xs', active);
+        btn.classList.toggle('text-zinc-500', !active);
+        btn.classList.toggle('dark:text-zinc-400', !active);
+      });
+
+      const startBtn = document.getElementById('btn-start-session');
+      startBtn.disabled = scoped.length === 0;
+
+      // Priority Queue Preview (Top 4)
+      const previewEl = document.getElementById('setup-queue-preview');
+      const prioritized = sortByDrawPriority(scoped).slice(0, 4);
+      if (prioritized.length === 0) {
+        previewEl.innerHTML = `<div class="py-2 text-center text-zinc-400">No cards match the selected labels.</div>`;
+      } else {
+        previewEl.innerHTML = prioritized
+          .map((c, idx) => {
+            const dot =
+              c.lastCorrect === false
+                ? 'bg-rose-500'
+                : c.lastDrawnAt === null
+                ? 'bg-zinc-400'
+                : 'bg-emerald-500';
+            const statusText =
+              c.lastCorrect === false
+                ? 'Missed'
+                : c.lastDrawnAt === null
+                ? 'New'
+                : formatRelativeDate(c.lastDrawnAt);
+            return `
+              <div class="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 px-3 py-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-mono text-[10px] text-zinc-400">${idx + 1}</span>
+                  <span class="truncate font-medium text-zinc-800 dark:text-zinc-100">${escapeHtml(c.term)}</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0">
+                  <span class="h-1.5 w-1.5 rounded-full ${dot}"></span>
+                  ${statusText}
+                </span>
+              </div>`;
+          })
+          .join('');
+      }
+    }
+
+    // --- 6B. Flashcard Memory Test Loop ---
+    function showStudySubView(subId) {
+      ['study-setup', 'study-active', 'study-round-transition', 'study-complete'].forEach((id) => {
+        document.getElementById(id).classList.toggle('hidden', id !== subId);
+      });
+      const isFullscreen = subId === 'study-active' || subId === 'study-round-transition';
+      document.body.classList.toggle('overflow-hidden', isFullscreen);
+    }
+
+    function startTestSession() {
+      const scoped = getScopedCards();
+      if (scoped.length === 0) {
+        showToast('Add some cards first!', 'warn');
+        return;
+      }
+
+      const prioritized = sortByDrawPriority(scoped);
+      const count = state.drawCount === 'all' ? prioritized.length : Math.min(Number(state.drawCount) || 10, prioritized.length);
+      const drawn = prioritized.slice(0, count);
+
+      state.session = {
+        active: true,
+        round: 1,
+        initialTotal: drawn.length,
+        activeQueue: drawn,
+        forgottenPile: [],
+        clearedCount: 0,
+        firstTryMissIds: new Set(),
+        seenThisSessionIds: new Set(),
+        currentCard: null,
+        isRevealed: false,
+        isGrading: false,
+      };
+
+      showStudySubView('study-active');
+      loadNextCardInQueue();
+    }
+
+    function loadNextCardInQueue() {
+      const s = state.session;
+
+      // Check if current round queue is empty
+      if (s.activeQueue.length === 0) {
+        if (s.forgottenPile.length > 0) {
+          showRoundTransition();
+        } else {
+          showSessionComplete();
+        }
+        return;
+      }
+
+      s.currentCard = s.activeQueue.shift();
+      s.isRevealed = false;
+      s.isGrading = false;
+      renderActiveCard();
+    }
+
+    function resetDragVisuals(animate = false) {
+      const dragLayer = document.getElementById('flashcard-drag-layer');
+      dragLayer.style.transition = animate ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      dragLayer.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
+      document.getElementById('swipe-pill-forgot').style.opacity = '0';
+      document.getElementById('swipe-pill-remembered').style.opacity = '0';
+    }
+
+    function renderActiveCard() {
+      const s = state.session;
+      const card = s.currentCard;
+      if (!card) return;
+
+      // Update minimal top telemetry
+      document.getElementById('badge-round').textContent = `Round ${s.round}`;
+      document.getElementById('badge-remaining').textContent = `${s.activeQueue.length + 1} left`;
+      const forgotBadge = document.getElementById('badge-forgotten');
+      forgotBadge.textContent = `${s.forgottenPile.length} missed`;
+      forgotBadge.classList.toggle('hidden', s.forgottenPile.length === 0);
+
+      // Progress bar represents cleared / initialTotal
+      const pct = s.initialTotal > 0 ? Math.round((s.clearedCount / s.initialTotal) * 100) : 0;
+      document.getElementById('session-progress-bar').style.width = `${pct}%`;
+
+      // Reset drag layer & flip state instantaneously so the next card's Chinese never flashes
+      resetDragVisuals(false);
+      const inner = document.getElementById('flashcard-inner');
+      inner.classList.remove('duration-500');
+      inner.classList.add('duration-0');
+      inner.classList.remove('[transform:rotateY(180deg)]');
+      void inner.offsetWidth;
+      inner.classList.remove('duration-0');
+      inner.classList.add('duration-500');
+
+      // Always prompt with English (no notes), test on Chinese translation
+      const cardLabels = getCardLabels(card);
+      document.getElementById('card-front-labels').innerHTML = cardLabels
+        .map((l) => `<span class="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">${escapeHtml(l)}</span>`)
+        .join('');
+      document.getElementById('card-front-text').textContent = card.translation;
+
+      // Understated status indicator on front card
+      const metaEl = document.getElementById('card-front-meta');
+      if (s.round > 1) {
+        metaEl.textContent = 'Redraw';
+        metaEl.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
+      } else if (card.lastCorrect === false) {
+        metaEl.textContent = 'Missed last';
+        metaEl.className = 'text-[11px] font-medium text-rose-600 dark:text-rose-400';
+      } else if (card.lastDrawnAt === null) {
+        metaEl.textContent = 'New';
+        metaEl.className = 'text-[11px] font-medium text-zinc-400 dark:text-zinc-500';
+      } else {
+        metaEl.textContent = formatRelativeDate(card.lastDrawnAt);
+        metaEl.className = 'text-[11px] font-medium text-emerald-600 dark:text-emerald-400';
+      }
+
+      // Populate Back Face (Chinese translation + optional notes)
+      document.getElementById('card-back-prompt-echo').textContent = card.translation;
+      document.getElementById('card-back-text').textContent = card.term;
+      document.getElementById('card-back-retry-badge').classList.toggle('hidden', s.round === 1);
+
+      const notesEl = document.getElementById('card-back-notes');
+      if (card.notes) {
+        notesEl.textContent = card.notes;
+        notesEl.classList.remove('hidden');
+      } else {
+        notesEl.classList.add('hidden');
+      }
+    }
+
+    function toggleCardFlip() {
+      if (!state.session.active || state.session.isGrading) return;
+      state.session.isRevealed = !state.session.isRevealed;
+      document.getElementById('flashcard-inner').classList.toggle('[transform:rotateY(180deg)]', state.session.isRevealed);
+    }
+
+    /**
+     * Handle user grading ("Remembered" or "Forgot") — works flipped or unflipped.
+     * Persists ONLY `lastDrawnAt` and `lastCorrect` to IndexedDB.
+     */
+    async function gradeCurrentCard(remembered) {
+      const s = state.session;
+      const card = s.currentCard;
+      if (!s.active || !card || s.isGrading) return;
+      s.isGrading = true;
+
+      const isFirstAttempt = !s.seenThisSessionIds.has(card.id);
+      s.seenThisSessionIds.add(card.id);
+
+      if (!remembered) {
+        if (isFirstAttempt) s.firstTryMissIds.add(card.id);
+        s.forgottenPile.push(card);
+      } else {
+        s.clearedCount++;
+      }
+
+      // Decide what `lastCorrect` value to write to IndexedDB
+      const shouldPreserveMiss = state.preserveFirstMiss && s.firstTryMissIds.has(card.id);
+      const dbCorrectValue = shouldPreserveMiss ? false : remembered;
+
+      const updatedCard = {
+        ...card,
+        lastDrawnAt: new Date().toISOString(),
+        lastCorrect: dbCorrectValue,
+      };
+
+      try {
+        await CardDB.put(updatedCard);
+        // Keep in-memory card cache synchronized
+        const idx = state.cards.findIndex((c) => c.id === card.id);
+        if (idx !== -1) state.cards[idx] = updatedCard;
+        // Also update the card object inside forgottenPile if pushed
+        if (!remembered) {
+          s.forgottenPile[s.forgottenPile.length - 1] = updatedCard;
+        }
+      } catch (err) {
+        console.error('Failed saving card result:', err);
+        showToast('DB write failed', 'error');
+      }
+
+      loadNextCardInQueue();
+    }
+
+    function showRoundTransition() {
+      const s = state.session;
+      document.getElementById('transition-title').textContent = `Round ${s.round} Complete`;
+      document.getElementById('transition-desc').innerHTML =
+        `You have <strong class="text-zinc-900 dark:text-zinc-100">${s.forgottenPile.length} ${s.forgottenPile.length === 1 ? 'card' : 'cards'}</strong> in your forgotten pile.`;
+
+      // Preview English prompts only so Chinese answers stay hidden for the redraw round
+      document.getElementById('transition-missed-preview').innerHTML = s.forgottenPile
+        .map((c) => `<span class="rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">${escapeHtml(c.translation)}</span>`)
+        .join('');
+
+      showStudySubView('study-round-transition');
+    }
+
+    function startRedrawRound() {
+      const s = state.session;
+      s.round++;
+      s.activeQueue = shuffleArray(s.forgottenPile);
+      s.forgottenPile = [];
+      showStudySubView('study-active');
+      loadNextCardInQueue();
+    }
+
+    function showSessionComplete() {
+      const s = state.session;
+      s.active = false;
+      const firstTryCorrect = s.initialTotal - s.firstTryMissIds.size;
+      const accuracy = s.initialTotal > 0 ? Math.round((firstTryCorrect / s.initialTotal) * 100) : 100;
+
+      document.getElementById('summary-total').textContent = s.initialTotal;
+      document.getElementById('summary-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('summary-rounds').textContent = s.round;
+
+      showStudySubView('study-complete');
+      refreshFromDB();
+    }
+
+    function exitSessionToSetup() {
+      state.session.active = false;
+      showStudySubView('study-setup');
+      refreshFromDB();
+    }
+
+    // --- 6C. Render Manage Cards View ---
+    function renderManageView() {
+      const query = (document.getElementById('manage-search').value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('manage-filter-status').value;
+      const labelFilterEl = document.getElementById('manage-filter-label');
+      const currentLabelFilter = labelFilterEl.value;
+
+      // Sync label dropdown options
+      const labels = getUniqueLabels();
+      const unlabeledExist = hasUnlabeledCards();
+      labelFilterEl.innerHTML =
+        `<option value="all">All Labels</option>` +
+        (unlabeledExist ? `<option value="${UNLABELED_TOKEN}">Unlabeled</option>` : '') +
+        labels.map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
+
+      if (currentLabelFilter === UNLABELED_TOKEN && unlabeledExist) {
+        labelFilterEl.value = UNLABELED_TOKEN;
+      } else if (labels.includes(currentLabelFilter)) {
+        labelFilterEl.value = currentLabelFilter;
+      }
+
+      const activeLabel = labelFilterEl.value;
+
+      const filtered = sortByDrawPriority(state.cards).filter((c) => {
+        const cardLabels = getCardLabels(c);
+        if (activeLabel === UNLABELED_TOKEN && cardLabels.length > 0) return false;
+        if (activeLabel !== 'all' && activeLabel !== UNLABELED_TOKEN && !cardLabels.includes(activeLabel)) return false;
+        if (statusFilter === 'missed' && c.lastCorrect !== false) return false;
+        if (statusFilter === 'unseen' && !(c.lastDrawnAt === null || c.lastCorrect === null)) return false;
+        if (statusFilter === 'correct' && c.lastCorrect !== true) return false;
+        if (query) {
+          const hay = `${c.term} ${c.translation} ${cardLabels.join(' ')} ${c.notes}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('manage-count-label').textContent = `${filtered.length} ${filtered.length === 1 ? 'card' : 'cards'}`;
+
+      const listEl = document.getElementById('manage-card-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-10 text-center">
+            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-300">No matching cards</p>
+            <p class="mt-1 text-xs text-zinc-400">Add a card manually or paste a JSON array.</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((c) => {
+          const cardLabels = getCardLabels(c);
+          const dotColor =
+            c.lastCorrect === false
+              ? 'bg-rose-500'
+              : c.lastCorrect === true
+              ? 'bg-emerald-500'
+              : 'bg-zinc-300 dark:bg-zinc-600';
+          const statusLabel =
+            c.lastCorrect === false
+              ? `Missed · ${formatRelativeDate(c.lastDrawnAt)}`
+              : c.lastCorrect === true
+              ? `Known · ${formatRelativeDate(c.lastDrawnAt)}`
+              : 'New';
+
+          const labelChipsHtml = cardLabels.length
+            ? `<div class="flex flex-wrap gap-1 pt-0.5 pl-3.5">${cardLabels
+                .map(
+                  (l) =>
+                    `<span class="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">${escapeHtml(l)}</span>`
+                )
+                .join('')}</div>`
+            : '';
+
+          return `
+            <div class="p-4 flex items-start justify-between gap-3 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 transition">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}"></span>
+                  <span class="font-semibold text-[15px] text-zinc-950 dark:text-white truncate">${escapeHtml(c.term)}</span>
+                </div>
+                <div class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed pl-3.5">${escapeHtml(c.translation)}</div>
+                ${labelChipsHtml}
+                ${c.notes ? `<div class="text-[11px] text-zinc-400 dark:text-zinc-500 line-clamp-1 pl-3.5">${escapeHtml(c.notes)}</div>` : ''}
+                <div class="pt-0.5 pl-3.5 text-[10px] font-mono text-zinc-400 dark:text-zinc-500">
+                  #${c.id} · ${statusLabel}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0 pt-0.5">
+                <button type="button" data-edit-id="${c.id}" title="Edit card"
+                  class="btn-edit-card flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                  </svg>
+                </button>
+                <button type="button" data-delete-id="${c.id}" title="Delete card"
+                  class="btn-delete-card flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                  </svg>
+                </button>
+              </div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    // --- 6D. Render DB Inspector View ---
+    async function renderDBInspector() {
+      const cards = await CardDB.getAll();
+      state.cards = cards;
+      const jsonString = JSON.stringify(cards, null, 2);
+      const byteSize = new Blob([jsonString]).size;
+
+      document.getElementById('db-stat-count').textContent = cards.length;
+      document.getElementById('db-raw-viewer').textContent = jsonString;
+      document.getElementById('db-raw-bytes').textContent =
+        byteSize < 1024 ? `${byteSize} B` : `${(byteSize / 1024).toFixed(2)} KB`;
+
+      // Browser Storage Estimate & Persistence API
+      try {
+        if (navigator.storage && navigator.storage.estimate) {
+          const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+          const usageMB = (usage / (1024 * 1024)).toFixed(2);
+          const quotaGB = (quota / (1024 * 1024 * 1024)).toFixed(1);
+          document.getElementById('db-stat-usage').textContent = `${usageMB} MB / ${quotaGB} GB`;
+        } else {
+          document.getElementById('db-stat-usage').textContent = 'API Unavailable';
+        }
+
+        const badge = document.getElementById('db-persist-badge');
+        if (navigator.storage && navigator.storage.persisted) {
+          const isPersisted = await navigator.storage.persisted();
+          badge.textContent = isPersisted ? 'Persistent' : 'Best-Effort';
+          badge.className = isPersisted
+            ? 'rounded-full bg-emerald-100 dark:bg-emerald-500/20 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300'
+            : 'rounded-full bg-amber-100 dark:bg-amber-500/20 px-2.5 py-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300';
+        }
+      } catch (err) {
+        console.warn('Storage estimate error:', err);
+      }
+    }
+
+    // =========================================================================
+    // 7. MODALS: SINGLE CARD CRUD & BULK JSON IMPORT
+    // =========================================================================
+    let modalLabels = [];
+
+    function renderModalLabelEditor() {
+      const chipsEl = document.getElementById('modal-labels-chips');
+      chipsEl.innerHTML = modalLabels
+        .map(
+          (l) => `
+            <span class="inline-flex items-center gap-1 rounded-full bg-zinc-900 dark:bg-zinc-100 pl-2.5 pr-1.5 py-1 text-[11px] font-medium text-white dark:text-zinc-950">
+              <span>${escapeHtml(l)}</span>
+              <button type="button" data-remove-label="${escapeHtml(l)}" class="btn-remove-modal-label rounded-full p-0.5 hover:bg-white/20 dark:hover:bg-black/15 transition" aria-label="Remove ${escapeHtml(l)}">
+                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </span>`
+        )
+        .join('');
+
+      // Show existing DB labels as quick-toggle suggestions (skipping ones already added)
+      const lowerSelected = new Set(modalLabels.map((l) => l.toLowerCase()));
+      const suggestions = getUniqueLabels().filter((l) => !lowerSelected.has(l.toLowerCase()));
+      const suggestionsEl = document.getElementById('modal-labels-suggestions');
+      suggestionsEl.innerHTML = suggestions
+        .map(
+          (l) =>
+            `<button type="button" data-suggest-label="${escapeHtml(l)}" class="btn-suggest-modal-label rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 px-2.5 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:border-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition">+ ${escapeHtml(l)}</button>`
+        )
+        .join('');
+    }
+
+    function addModalLabelsFromText(rawText) {
+      const incoming = normalizeLabels(rawText);
+    function openCardModal(card = null, prefill = null) {
+      document.getElementById('modal-card-title').textContent = card ? `Edit Card #${card.id}` : 'Add Flashcard';
+      document.getElementById('field-card-id').value = card ? card.id : '';
+      document.getElementById('field-term').value = card ? card.term : (prefill?.term || '');
+      document.getElementById('field-translation').value = card ? card.translation : (prefill?.translation || '');
+      document.getElementById('field-label-input').value = '';
+      document.getElementById('field-notes').value = card ? card.notes : (prefill?.notes || '');
+      document.getElementById('modal-shared-banner').classList.toggle('hidden', !prefill?.fromShare);
+
+      // Pre-populate with the card's existing labels, or active study label filters on new card (0+ labels)
+      modalLabels = card
+        ? [...getCardLabels(card)]
+        : state.selectedLabels.filter((l) => l !== UNLABELED_TOKEN);
+      renderModalLabelEditor();
+
+      document.getElementById('modal-card').classList.remove('hidden');
+
+      // Focus the empty side first when prefilled via Android Share Target
+      const focusTargetId =
+        prefill && prefill.term && !prefill.translation ? 'field-translation' : 'field-term';
+      setTimeout(() => document.getElementById(focusTargetId).focus(), 60);
+    }
+
+    function closeCardModal() {
+      document.getElementById('modal-card').classList.add('hidden');
+    }
+
+    let parsedBulkCards = [];
+    function openBulkModal() {
+      document.getElementById('bulk-json-input').value = '';
+      parsedBulkCards = [];
+      validateBulkJson();
+      document.getElementById('modal-bulk').classList.remove('hidden');
+    }
+
+    function closeBulkModal() {
+      document.getElementById('modal-bulk').classList.add('hidden');
+    }
+
+    function validateBulkJson() {
+      const raw = document.getElementById('bulk-json-input').value.trim();
+      const statusEl = document.getElementById('bulk-validation-status');
+      const commitBtn = document.getElementById('btn-commit-bulk');
+
+      if (!raw) {
+        parsedBulkCards = [];
+        statusEl.textContent = 'Waiting for JSON input...';
+        statusEl.className = 'text-xs text-slate-500 dark:text-slate-400';
+        commitBtn.disabled = true;
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+          throw new Error('Root JSON value must be an array [ ... ]');
+        }
+        const valid = [];
+        for (let i = 0; i < parsed.length; i++) {
+          const item = parsed[i];
+          if (!item || typeof item !== 'object') throw new Error(`Item #${i + 1} is not an object`);
+          if (!item.term || !item.translation) {
+            throw new Error(`Item #${i + 1} requires both "term" and "translation"`);
+          }
+          if (item.labels !== undefined && !Array.isArray(item.labels) && typeof item.labels !== 'string') {
+            throw new Error(`Item #${i + 1} "labels" must be an array of strings`);
+          }
+          valid.push(item);
+        }
+        parsedBulkCards = valid;
+        statusEl.textContent = `Valid JSON: ${valid.length} ${valid.length === 1 ? 'card' : 'cards'} ready to import`;
+        statusEl.className = 'text-xs font-semibold text-emerald-600 dark:text-emerald-400';
+        commitBtn.disabled = valid.length === 0;
+      } catch (err) {
+        parsedBulkCards = [];
+        statusEl.textContent = `Invalid JSON: ${err.message}`;
+        statusEl.className = 'text-xs font-medium text-rose-600 dark:text-rose-400';
+        commitBtn.disabled = true;
+      }
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS & TOUCH SWIPE GESTURES
+    // =========================================================================
+    function bindEvents() {
+      // Theme toggle
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        applyTheme(!document.documentElement.classList.contains('dark'));
+      });
+
+      // Header quick add
+      document.getElementById('btn-quick-add').addEventListener('click', () => openCardModal());
+
+      // Bottom navigation tabs
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Setup: Multiclass Label pills (event delegation — tap to toggle multiple)
+      document.getElementById('setup-label-pills').addEventListener('click', (e) => {
+        const pill = e.target.closest('.label-pill');
+        if (!pill) return;
+        const val = pill.dataset.label;
+        if (val === 'all') {
+          state.selectedLabels = [];
+        } else if (state.selectedLabels.includes(val)) {
+          state.selectedLabels = state.selectedLabels.filter((l) => l !== val);
+        } else {
+          state.selectedLabels = [...state.selectedLabels, val];
+        }
+        renderStudySetup();
+      });
+
+      // Setup: Draw count presets
+      document.querySelectorAll('.draw-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.drawCount = btn.dataset.count === 'all' ? 'all' : Number(btn.dataset.count);
+          document.getElementById('input-custom-draw').value = '';
+          renderStudySetup();
+        });
+      });
+
+      // Setup: Custom draw input
+      document.getElementById('input-custom-draw').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        if (!isNaN(val) && val > 0) {
+          state.drawCount = val;
+          document.querySelectorAll('.draw-preset-btn').forEach((b) => {
+            b.classList.remove('bg-white', 'dark:bg-zinc-950', 'text-zinc-950', 'dark:text-zinc-50', 'shadow-xs');
+            b.classList.add('text-zinc-500', 'dark:text-zinc-400');
+          });
+        }
+      });
+
+      // Setup toggles
+      document.getElementById('toggle-preserve-miss').addEventListener('change', (e) => {
+        state.preserveFirstMiss = e.target.checked;
+      });
+
+      // Study flow buttons
+      let justSwiped = false;
+      document.getElementById('btn-start-session').addEventListener('click', startTestSession);
+      document.getElementById('btn-exit-session').addEventListener('click', exitSessionToSetup);
+      document.getElementById('flashcard-inner').addEventListener('click', () => {
+        if (justSwiped) return;
+        toggleCardFlip();
+      });
+      document.getElementById('btn-mark-forgot').addEventListener('click', () => gradeCurrentCard(false));
+      document.getElementById('btn-mark-remembered').addEventListener('click', () => gradeCurrentCard(true));
+      document.getElementById('btn-start-redraw').addEventListener('click', startRedrawRound);
+      document.getElementById('btn-stop-early').addEventListener('click', exitSessionToSetup);
+      document.getElementById('btn-draw-next-batch').addEventListener('click', startTestSession);
+      document.getElementById('btn-back-to-setup').addEventListener('click', exitSessionToSetup);
+
+      // Mobile Swipe Gestures on Flashcard (works anytime, flipped or unflipped: Left = Forgot, Right = Remembered)
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let isHorizontalDrag = false;
+      const stage = document.getElementById('flashcard-stage');
+      const dragLayer = document.getElementById('flashcard-drag-layer');
+      const pillForgot = document.getElementById('swipe-pill-forgot');
+      const pillRemembered = document.getElementById('swipe-pill-remembered');
+
+      stage.addEventListener('touchstart', (e) => {
+        if (!state.session.active || state.session.isGrading) return;
+        touchStartX = e.changedTouches[0].clientX;
+        touchStartY = e.changedTouches[0].clientY;
+        isHorizontalDrag = false;
+        dragLayer.style.transition = 'none';
+      }, { passive: true });
+
+      stage.addEventListener('touchmove', (e) => {
+        if (!state.session.active || state.session.isGrading) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+
+        if (!isHorizontalDrag && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          isHorizontalDrag = true;
+        }
+        if (!isHorizontalDrag) return;
+
+        dragLayer.style.transform = `translate3d(${dx * 0.72}px, 0px, 0px) rotate(${dx * 0.03}deg)`;
+        const intensity = Math.min(Math.abs(dx) / 70, 1);
+        pillForgot.style.opacity = dx < -15 ? String(intensity) : '0';
+        pillRemembered.style.opacity = dx > 15 ? String(intensity) : '0';
+      }, { passive: true });
+
+      const handleTouchEnd = (e) => {
+        if (!state.session.active || state.session.isGrading) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+
+        if (isHorizontalDrag) {
+          justSwiped = true;
+          setTimeout(() => { justSwiped = false; }, 220);
+        }
+
+        if (isHorizontalDrag && Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+          const remembered = dx > 0;
+          dragLayer.style.transition = 'transform 160ms ease-out';
+          dragLayer.style.transform = `translate3d(${remembered ? 420 : -420}px, 0px, 0px) rotate(${remembered ? 14 : -14}deg)`;
+          setTimeout(() => gradeCurrentCard(remembered), 130);
+        } else {
+          resetDragVisuals(true);
+        }
+        isHorizontalDrag = false;
+      };
+
+      stage.addEventListener('touchend', handleTouchEnd, { passive: true });
+      stage.addEventListener('touchcancel', () => {
+        isHorizontalDrag = false;
+        resetDragVisuals(true);
+      }, { passive: true });
+
+      // Keyboard shortcuts (Space/Enter = toggle flip, Left = Forgot, Right = Remembered — works without flipping)
+      document.addEventListener('keydown', (e) => {
+        if (!state.session.active || state.activeTab !== 'study') return;
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          toggleCardFlip();
+        } else if (e.code === 'ArrowLeft') {
+          e.preventDefault();
+          gradeCurrentCard(false);
+        } else if (e.code === 'ArrowRight') {
+          e.preventDefault();
+          gradeCurrentCard(true);
+        }
+      });
+
+      // Manage View: Search & Filters
+      document.getElementById('manage-search').addEventListener('input', renderManageView);
+      document.getElementById('manage-filter-status').addEventListener('change', renderManageView);
+      document.getElementById('manage-filter-label').addEventListener('change', renderManageView);
+      document.getElementById('btn-open-add-modal').addEventListener('click', () => openCardModal());
+      document.getElementById('btn-open-bulk-modal').addEventListener('click', openBulkModal);
+
+      // Manage View: Edit / Delete card delegation
+      document.getElementById('manage-card-list').addEventListener('click', async (e) => {
+        const editBtn = e.target.closest('.btn-edit-card');
+        if (editBtn) {
+          const card = state.cards.find((c) => c.id === Number(editBtn.dataset.editId));
+          if (card) openCardModal(card);
+          return;
+        }
+        const delBtn = e.target.closest('.btn-delete-card');
+        if (delBtn) {
+          const id = Number(delBtn.dataset.deleteId);
+          const card = state.cards.find((c) => c.id === id);
+          if (!card) return;
+          const ok = await askConfirm('Delete Flashcard?', `Remove "${card.term}" from IndexedDB?`, 'Delete');
+          if (ok) {
+            await CardDB.delete(id);
+            showToast('Card deleted', 'info');
+            await refreshFromDB();
+          }
+        }
+      });
+
+      // Single Card Modal: Swap Chinese / English fields (handy after Share Sheet auto-detect)
+      document.getElementById('btn-swap-fields').addEventListener('click', () => {
+        const termEl = document.getElementById('field-term');
+        const transEl = document.getElementById('field-translation');
+        const tmp = termEl.value;
+        termEl.value = transEl.value;
+        transEl.value = tmp;
+      });
+
+      // Single Card Modal: Multiclass Label Chip Editor
+      const labelInputEl = document.getElementById('field-label-input');
+      const commitPendingLabelInput = () => {
+        if (!labelInputEl.value.trim()) return;
+        addModalLabelsFromText(labelInputEl.value);
+        labelInputEl.value = '';
+      };
+
+      document.getElementById('btn-add-label-chip').addEventListener('click', () => {
+        commitPendingLabelInput();
+        labelInputEl.focus();
+      });
+
+      labelInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ',') {
+          e.preventDefault();
+          commitPendingLabelInput();
+        }
+      });
+
+      document.getElementById('modal-labels-chips').addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-remove-modal-label');
+        if (!btn) return;
+        const target = btn.dataset.removeLabel;
+        modalLabels = modalLabels.filter((l) => l !== target);
+        renderModalLabelEditor();
+      });
+
+      document.getElementById('modal-labels-suggestions').addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-suggest-modal-label');
+        if (!btn) return;
+        addModalLabelsFromText(btn.dataset.suggestLabel);
+      });
+
+      // Single Card Modal Form
+      document.getElementById('btn-close-card-modal').addEventListener('click', closeCardModal);
+      document.getElementById('btn-cancel-card').addEventListener('click', closeCardModal);
+      document.getElementById('form-card').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        commitPendingLabelInput();
+
+        const idVal = document.getElementById('field-card-id').value;
+        const term = document.getElementById('field-term').value.trim();
+        const translation = document.getElementById('field-translation').value.trim();
+        const labels = [...modalLabels];
+        const notes = document.getElementById('field-notes').value.trim();
+
+        if (!term || !translation) return;
+
+        try {
+          if (idVal) {
+            const existing = state.cards.find((c) => c.id === Number(idVal));
+            await CardDB.put({
+              ...existing,
+              id: Number(idVal),
+              term,
+              translation,
+              labels,
+              notes,
+            });
+            showToast('Card updated in IndexedDB', 'success');
+          } else {
+            await CardDB.add({ term, translation, labels, notes });
+            showToast('Card added to IndexedDB', 'success');
+          }
+          closeCardModal();
+          await refreshFromDB();
+        } catch (err) {
+          console.error(err);
+          showToast('Failed to save card', 'error');
+        }
+      });
+
+      // Bulk JSON Modal
+      document.getElementById('btn-close-bulk-modal').addEventListener('click', closeBulkModal);
+      document.getElementById('btn-cancel-bulk').addEventListener('click', closeBulkModal);
+      document.getElementById('bulk-json-input').addEventListener('input', validateBulkJson);
+      document.getElementById('btn-insert-json-sample').addEventListener('click', () => {
+        const sample = [
+          { term: '不好意思', translation: 'Excuse me; sorry to bother you; embarrassed', labels: ['Daily', 'Spoken'], notes: 'bùhǎoyìsi — Everyday polite phrase' },
+          { term: '差不多', translation: 'Almost; roughly; more or less', labels: ['Daily'], notes: 'chàbuduō — 差不多准备好了 (Almost ready)' },
+          { term: '画蛇添足', translation: 'Ruin something by overdoing it', labels: ['Idioms', 'Writing'], notes: 'huàshé-tiānzú — Literally "drawing legs on a snake"' },
+          { term: '没关系', translation: 'It does not matter; never mind', labels: [], notes: 'méiguānxi — Example with 0 labels' },
+        ];
+        document.getElementById('bulk-json-input').value = JSON.stringify(sample, null, 2);
+        validateBulkJson();
+      });
+
+      document.getElementById('btn-commit-bulk').addEventListener('click', async () => {
+        if (parsedBulkCards.length === 0) return;
+        const skipDupes = document.getElementById('bulk-skip-duplicates').checked;
+        const existingTerms = new Set(state.cards.map((c) => c.term.trim().toLowerCase()));
+
+        const toInsert = skipDupes
+          ? parsedBulkCards.filter((item) => !existingTerms.has(String(item.term).trim().toLowerCase()))
+          : parsedBulkCards;
+
+        if (toInsert.length === 0) {
+          showToast('All pasted terms already exist', 'warn');
+          return;
+        }
+
+        try {
+          const added = await CardDB.bulkAdd(toInsert);
+          closeBulkModal();
+          showToast(`Imported ${added} cards into IndexedDB`, 'success');
+          await refreshFromDB();
+        } catch (err) {
+          console.error(err);
+          showToast('Bulk import failed', 'error');
+        }
+      });
+
+      // Confirmation modal controls
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => closeConfirm(false));
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => closeConfirm(true));
+
+      // DB Inspector Controls
+      document.getElementById('btn-request-persist').addEventListener('click', async () => {
+        try {
+          if (navigator.storage && navigator.storage.persist) {
+            const granted = await navigator.storage.persist();
+            showToast(granted ? 'Persistent storage granted!' : 'Browser kept best-effort mode', granted ? 'success' : 'warn');
+            renderDBInspector();
+          } else {
+            showToast('Storage persist API not supported here', 'warn');
+          }
+        } catch (err) {
+          showToast('Could not request persistence', 'error');
+        }
+      });
+
+      document.getElementById('btn-copy-json').addEventListener('click', async () => {
+        const cards = await CardDB.getAll();
+        const ok = copyTextToClipboard(JSON.stringify(cards, null, 2));
+        showToast(ok ? 'Raw DB JSON copied!' : 'Copy failed', ok ? 'success' : 'error');
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', async () => {
+        const cards = await CardDB.getAll();
+        const blob = new Blob([JSON.stringify(cards, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStr = new Date().toISOString().split('T')[0];
+        a.href = url;
+        a.download = `vocabvault-backup-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON downloaded', 'success');
+      });
+
+      document.getElementById('input-import-file').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed)) throw new Error('File must contain a JSON array');
+          const valid = parsed.filter((c) => c && c.term && c.translation);
+          const count = await CardDB.bulkAdd(valid);
+          showToast(`Restored ${count} cards from file`, 'success');
+          await refreshFromDB();
+        } catch (err) {
+          showToast(`Import error: ${err.message}`, 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('btn-seed-demo').addEventListener('click', async () => {
+        await CardDB.bulkAdd(DEMO_CARDS);
+        showToast('Added 6 Chinese starter cards', 'success');
+        await refreshFromDB();
+      });
+
+      document.getElementById('btn-reset-history').addEventListener('click', async () => {
+        const ok = await askConfirm(
+          'Reset Test History?',
+          'All cards stay intact, but lastDrawnAt and lastCorrect will be reset to null.',
+          'Reset History'
+        );
+        if (ok) {
+          await CardDB.resetAllHistory();
+          showToast('Draw history cleared', 'info');
+          await refreshFromDB();
+        }
+      });
+
+      document.getElementById('btn-wipe-db').addEventListener('click', async () => {
+        const ok = await askConfirm(
+          'Wipe Entire Database?',
+          'This permanently deletes every flashcard from IndexedDB. Export a JSON backup first if needed.',
+          'Wipe All'
+        );
+        if (ok) {
+          await CardDB.clear();
+          showToast('IndexedDB cleared', 'warn');
+          await refreshFromDB();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. BOOTSTRAP & ANDROID SHARE TARGET / SHORTCUT HANDLER
+    // =========================================================================
+    function handleIncomingLaunchParams() {
+      const params = new URLSearchParams(window.location.search);
+      const rawShared = (params.get('add') || params.get('text') || params.get('title') || '').trim();
+      const sharedUrl = (params.get('url') || '').trim();
+      const action = (params.get('action') || '').trim().toLowerCase();
+
+      if (!rawShared && !action) return;
+
+      // Strip query parameters from the address bar so reloads do not re-trigger the modal
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } catch (err) {
+        console.warn('Could not clean launch URL:', err);
+      }
+
+      if (rawShared) {
+        // Remove trailing URL if Android appended the page URL to a shared selection
+        let phrase = rawShared;
+        if (sharedUrl && phrase.endsWith(sharedUrl)) {
+          phrase = phrase.slice(0, -sharedUrl.length).trim();
+        }
+        phrase = phrase.replace(/^[“”"']+|[“”"']+$/g, '').trim();
+
+        const hasChinese = /[\u4e00-\u9fff]/.test(phrase);
+        openCardModal(null, {
+          term: hasChinese ? phrase : '',
+          translation: hasChinese ? '' : phrase,
+          notes: '',
+          fromShare: true,
+        });
+        return;
+      }
+
+      if (action === 'add') {
+        openCardModal();
+      } else if (action === 'test' && state.cards.length > 0) {
+        startTestSession();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      initTheme();
+      bindEvents();
+
+      try {
+        await CardDB.init();
+        const existing = await CardDB.getAll();
+
+        // Seed starter cards only on very first launch (tracked via flag so wiping stays empty)
+        if (existing.length === 0 && !localStorage.getItem('vocabvault_initialized')) {
+          await CardDB.bulkAdd(DEMO_CARDS);
+          localStorage.setItem('vocabvault_initialized', '1');
+        }
+
+        // Quietly ask for persistent storage if supported
+        if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(() => {});
+        }
+
+        await refreshFromDB();
+        switchTab('study');
+        handleIncomingLaunchParams();
+      } catch (err) {
+        console.error('Initialization error:', err);
+        document.getElementById('header-db-dot').className = 'inline-block h-1.5 w-1.5 rounded-full bg-rose-500';
+        document.getElementById('header-db-status').textContent = 'IndexedDB Error';
+        showToast('Could not initialize IndexedDB', 'error');
+      }
+    });
+  </script>
+</body>
+</html>

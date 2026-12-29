@@ -1,0 +1,40 @@
+# VocabVault
+
+A lightweight, local-first Progressive Web App (PWA) for Chinese flashcard memory testing. All flashcards live privately on your device inside **IndexedDB**—no backend, accounts, or sync servers required.
+
+## Key Features
+
+* **English → Chinese Memory Loop:** Draws prioritized batches (`Missed → New → Oldest Known`), prompts with English only, and cycles forgotten cards into an in-memory redraw pile until cleared.
+* **Full-Screen Swipe & Flip:** Swipe left (`Forgot`) or right (`Remembered`) at any time—flipped or unflipped—or tap to reveal the Chinese translation and notes.
+* **Multiclass Labels:** Tag cards with `0` or more labels and filter study draws across multiple labels.
+* **Android Share Sheet Capture:** Highlight any phrase in any Android app → **Share → VocabVault** to pre-fill a new flashcard (auto-detects Chinese vs. English).
+* **Transparent Local DB:** Built-in IndexedDB Inspector with live JSON viewer, storage quota status, bulk JSON import, and one-tap backup/restore.
+
+## Repository Files
+
+```text
+.
+├── index.html      # Complete app UI, memory test loop, and IndexedDB layer
+├── manifest.json   # Android PWA install config, Share Target, and launcher shortcuts
+├── sw.js           # Offline caching Service Worker (network-first for updates)
+├── icon.svg        # Adaptive/maskable monochrome app icon
+└── README.md
+```
+
+## Deploy to GitHub Pages
+
+1. Push all files above to the root of a GitHub repository (`main` branch).
+2. In your repo, go to **Settings → Pages**.
+3. Under **Build and deployment**, select **Deploy from a branch**, choose `main` and `/ (root)`, and click **Save**.
+4. Wait \~60 seconds for your live URL: `https://<your-username>.github.io/<repo-name>/`.
+
+## Install & Use on Android
+
+1. Open your GitHub Pages URL in **Chrome on Android**.
+2. Tap **⋮ → Install app** (wait a few seconds for Android to install the WebAPK onto your home screen).
+3. **Quick-add phrases from any app:** Long-tap to highlight text in Chrome, chats, or reading apps → tap **Share** → pick **VocabVault**.
+4. **Home screen shortcuts:** Long-press the VocabVault app icon for quick access to **Add Card** or **Start Test**.
+
+## Persistence & Backups
+
+Your cards stay intact in IndexedDB across `git push` redeployments. To guard against accidental browser data clears or switching devices, use **DB → Download JSON** occasionally to export a backup.

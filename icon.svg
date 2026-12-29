@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Full-bleed dark zinc background for clean Android adaptive/maskable cropping -->
+  <rect width="512" height="512" fill="#18181b" />
+
+  <!-- Subtle stacked back card inside the 60% maskable safe zone -->
+  <rect x="156" y="138" width="212" height="236" rx="28" fill="#27272a" stroke="#3f3f46" stroke-width="6" transform="rotate(6 262 256)" />
+
+  <!-- Front card -->
+  <rect x="144" y="144" width="212" height="236" rx="28" fill="#fafafa" />
+
+  <!-- Minimal flashcard prompt glyph -->
+  <rect x="188" y="218" width="124" height="18" rx="9" fill="#18181b" />
+  <rect x="208" y="256" width="84" height="14" rx="7" fill="#a1a1aa" />
+  <circle cx="250" cy="322" r="10" fill="#10b981" />
+</svg>
