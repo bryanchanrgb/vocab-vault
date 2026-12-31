@@ -8,7 +8,7 @@
  * - Caches Tailwind/Google Fonts dynamically on first visit for offline styling.
  */
 
-const CACHE_NAME = 'vocabvault-shell-v12';
+const CACHE_NAME = 'vocabvault-shell-v13';
 const SHARE_CACHE = 'vocabvault-share-inbox';
 const CORE_ASSETS = [
   './',
@@ -81,6 +81,22 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => caches.match('./index.html', { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Manifest theme colors should update promptly so Android system bars match the app.
+  if (url.origin === self.location.origin && url.pathname.endsWith('manifest.json')) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
     );
     return;
   }

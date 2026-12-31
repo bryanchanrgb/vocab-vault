@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>VocabVault — Local PWA Flashcards</title>
 
-  <meta name="theme-color" content="#F6F6F4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#F9F7F2" />
+  <meta name="theme-color" content="#F9F7F2" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0E1011" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="VocabVault" />
@@ -19,7 +21,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@500;600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@500;600&family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet" />
 
   <script src="./pinyin-pro.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -37,7 +39,7 @@
             line: 'var(--line)',
           },
           fontFamily: {
-            serif: ['"Cormorant Garamond"', '"Noto Serif SC"', 'Georgia', 'serif'],
+            serif: ['"Source Serif 4"', '"Noto Serif SC"', 'Georgia', 'serif'],
             sans: ['"Source Sans 3"', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
             mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
           },
@@ -50,17 +52,22 @@
 
   <style>
     :root {
-      --paper: #F6F6F4;
-      --sheet: #FFFFFF;
+      --paper: #F9F7F2;
+      --sheet: #FFFEFB;
       --ink: #1C1C1A;
       --muted: #6F6F6A;
       --faint: #9A9A94;
       --line: rgba(28, 28, 26, 0.10);
-      --shadow: 0 22px 48px -28px rgba(28, 28, 26, 0.38);
+      --shadow:
+        1px 1px 1px rgba(52, 44, 32, 0.04),
+        4px 8px 14px -6px rgba(52, 44, 32, 0.10),
+        12px 20px 32px -12px rgba(52, 44, 32, 0.16),
+        22px 34px 52px -18px rgba(52, 44, 32, 0.12);
       --rose: #9A4A4A;
       --jade: #3F6B56;
       --amber: #8A6840;
       --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --serif: "Source Serif 4", "Noto Serif SC", Georgia, serif;
     }
 
     html.dark {
@@ -70,7 +77,10 @@
       --muted: #A7A7A0;
       --faint: #7C7C76;
       --line: rgba(243, 243, 240, 0.10);
-      --shadow: 0 22px 48px -24px rgba(0, 0, 0, 0.72);
+      --shadow:
+        1px 2px 2px rgba(0, 0, 0, 0.28),
+        6px 12px 22px -8px rgba(0, 0, 0, 0.46),
+        16px 26px 42px -14px rgba(0, 0, 0, 0.52);
       --rose: #D7A0A0;
       --jade: #9DC4B0;
       --amber: #D2B48A;
@@ -82,7 +92,11 @@
     html, body {
       min-height: 100%;
       min-height: 100dvh;
+      background: var(--paper);
     }
+
+    html { color-scheme: light; }
+    html.dark { color-scheme: dark; }
 
     body {
       margin: 0;
@@ -133,7 +147,7 @@
 
     .brand-mark {
       margin: 0;
-      font-family: "Cormorant Garamond", "Noto Serif SC", serif;
+      font-family: var(--serif);
       font-size: 15px;
       font-weight: 600;
       letter-spacing: 0.22em;
@@ -187,9 +201,9 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    .specimen, .panel, .summary-card, .db-panel, .modal-sheet, .card-face {
+    .specimen, .panel, .summary-card, .db-panel, .modal-sheet {
       background: var(--sheet);
-      border: 1px solid var(--line);
+      border: 0;
       box-shadow: var(--shadow);
     }
 
@@ -218,7 +232,7 @@
 
     .setup-hero h2, .panel h2, .summary-card h2 {
       margin: 14px 0 0;
-      font-family: "Cormorant Garamond", "Noto Serif SC", serif;
+      font-family: var(--serif);
       font-size: 40px;
       font-weight: 500;
       line-height: 1.05;
@@ -252,7 +266,7 @@
     #btn-draw-next-batch,
     #btn-start-redraw {
       margin-top: 28px;
-      font-family: "Cormorant Garamond", "Noto Serif SC", serif;
+      font-family: var(--serif);
       font-size: 28px;
       letter-spacing: 0.04em;
     }
@@ -455,17 +469,37 @@
       justify-content: center;
       user-select: none;
       touch-action: pan-y;
-      padding: 28px 8px;
+      padding: 36px 22px 28px 10px;
+      overflow: visible;
     }
 
     #flashcard-drag-layer {
-      width: min(100%, 18.5rem);
-      height: min(100%, 26rem);
+      position: relative;
+      width: min(100%, 17.4rem);
+      height: min(100%, 25.4rem);
       perspective: 1400px;
+    }
+
+    .card-cast {
+      position: absolute;
+      z-index: 0;
+      inset: 14px -8px -6px 16px;
+      border-radius: 12px;
+      pointer-events: none;
+      background: rgba(58, 48, 34, 0.16);
+      filter: blur(22px);
+      transform: translate(14px, 18px);
+    }
+
+    html.dark .card-cast {
+      background: rgba(0, 0, 0, 0.82);
+      filter: blur(26px);
+      transform: translate(16px, 20px);
     }
 
     #flashcard-inner {
       position: relative;
+      z-index: 1;
       width: 100%;
       height: 100%;
       cursor: pointer;
@@ -484,11 +518,34 @@
       inset: 0;
       display: flex;
       flex-direction: column;
-      padding: 22px 20px;
-      border-radius: 6px;
+      padding: 28px 22px;
+      border: 0;
+      border-radius: 8px;
+      background:
+        linear-gradient(165deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 34%),
+        var(--sheet);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        inset 1px 0 0 rgba(255, 255, 255, 0.4),
+        0 1px 0 rgba(52, 44, 32, 0.05),
+        2px 3px 5px rgba(52, 44, 32, 0.05),
+        7px 12px 22px -8px rgba(52, 44, 32, 0.16),
+        16px 26px 40px -14px rgba(52, 44, 32, 0.14);
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       overflow: hidden;
+    }
+
+    html.dark .card-face {
+      background:
+        linear-gradient(165deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 36%),
+        var(--sheet);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 0 0 1px rgba(255, 255, 255, 0.04),
+        3px 6px 12px rgba(0, 0, 0, 0.38),
+        12px 20px 32px -8px rgba(0, 0, 0, 0.58),
+        22px 34px 52px -14px rgba(0, 0, 0, 0.5);
     }
 
     .card-back { transform: rotateY(180deg); }
@@ -507,14 +564,15 @@
     }
 
     #card-front-text {
-      font-family: "Cormorant Garamond", "Noto Serif SC", serif;
-      font-size: clamp(1.7rem, 7vw, 2.15rem);
-      line-height: 1.2;
-      font-weight: 500;
+      font-family: var(--serif);
+      font-size: clamp(1.55rem, 6.4vw, 1.95rem);
+      line-height: 1.28;
+      font-weight: 400;
+      letter-spacing: -0.01em;
     }
 
     #card-back-text {
-      font-family: "Noto Serif SC", "Cormorant Garamond", serif;
+      font-family: "Noto Serif SC", var(--serif);
       font-size: clamp(2.4rem, 12vw, 3.2rem);
       line-height: 1.15;
       font-weight: 500;
@@ -541,7 +599,7 @@
       margin: 0;
       text-align: center;
       color: var(--faint);
-      font-family: "Cormorant Garamond", serif;
+      font-family: var(--serif);
       font-size: 16px;
     }
 
@@ -587,7 +645,7 @@
     .summary-grid div { padding: 12px 6px; }
     .summary-grid div + div { border-left: 1px solid var(--line); }
     .summary-grid span { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-    .summary-grid strong { display: block; margin-top: 4px; font-family: "Cormorant Garamond", serif; font-size: 28px; font-weight: 500; }
+    .summary-grid strong { display: block; margin-top: 4px; font-family: var(--serif); font-size: 28px; font-weight: 500; }
 
     .stack { display: grid; gap: 8px; }
 
@@ -613,7 +671,7 @@
     .stats-board strong {
       display: block;
       margin-top: 2px;
-      font-family: "Cormorant Garamond", serif;
+      font-family: var(--serif);
       font-size: 28px;
       font-weight: 500;
     }
@@ -671,32 +729,94 @@
     .meta-line { color: var(--faint); font-size: 11px; }
 
     .db-panel {
-      border-radius: 6px;
-      padding: 20px 18px;
+      border-radius: 8px;
+      padding: 24px 22px;
     }
     .db-panel h2, .db-panel h3 { margin: 0; font-weight: 500; }
     .db-panel h2 {
-      font-family: "Cormorant Garamond", serif;
-      font-size: 32px;
+      margin-top: 10px;
+      font-family: var(--serif);
+      font-size: 34px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
     }
-    .db-panel h3 { color: var(--muted); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
+    .db-panel h3 {
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
 
-    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .metric span { color: var(--muted); font-size: 12px; }
-    .metric strong { display: block; margin-top: 4px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
-
-    pre.raw {
-      max-height: 16rem;
-      overflow: auto;
-      margin: 0;
-      padding: 0;
-      background: transparent;
+    .db-schema {
+      margin: 8px 0 0;
       color: var(--muted);
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 11px;
-      line-height: 1.5;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .db-stats {
+      display: grid;
+      gap: 0;
+      margin-top: 8px;
+    }
+
+    .db-stats p {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .db-stats strong {
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 500;
+      text-align: right;
+    }
+
+    .db-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 22px;
+    }
+
+    .db-actions .btn,
+    .db-actions label.btn {
+      width: auto;
+      padding: 4px 0;
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .db-records {
+      display: grid;
+      gap: 0;
+      max-height: 22rem;
+      overflow: auto;
+    }
+
+    .db-record {
+      padding: 14px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .db-record:first-child { border-top: 0; padding-top: 4px; }
+
+    .db-record .term { font-size: 22px; }
+    .db-record .meaning { margin-top: 4px; }
+    .db-record .meta-line { margin-top: 6px; }
+
+    .db-empty {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
     }
 
     .app-nav {
@@ -723,7 +843,7 @@
       color: var(--muted);
       min-height: 44px;
       padding: 8px 4px;
-      font-family: "Cormorant Garamond", serif;
+      font-family: var(--serif);
       font-size: 15px;
       letter-spacing: 0.18em;
       text-transform: uppercase;
@@ -776,14 +896,14 @@
 
     .modal-head h3 {
       margin: 0;
-      font-family: "Cormorant Garamond", serif;
+      font-family: var(--serif);
       font-size: 28px;
       font-weight: 500;
     }
     .modal-head p, .quiet { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 
     .choice { text-align: left; }
-    .choice strong { display: block; font-family: "Cormorant Garamond", serif; font-size: 22px; font-weight: 500; }
+    .choice strong { display: block; font-family: var(--serif); font-size: 22px; font-weight: 500; }
     .choice span { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
 
     .form-stack { display: grid; gap: 14px; }
@@ -986,31 +1106,27 @@
 
       <section id="view-db" class="hidden view stack">
         <div class="db-panel stack">
-          <div class="row-between">
-            <div>
-              <p class="eyebrow">Local store</p>
-              <h2>Records</h2>
-              <p id="db-schema-label" class="quiet" style="font-family: 'JetBrains Mono', monospace;">VocabVaultDB (v2) · cards</p>
-            </div>
-            <span id="db-persist-badge" class="status-pill">Checking</span>
-          </div>
-          <div class="metric-grid">
-            <div class="metric"><span>Cards</span><strong id="db-stat-count">0</strong></div>
-            <div class="metric"><span>Storage used</span><strong id="db-stat-usage">—</strong></div>
+          <p class="eyebrow">Local store</p>
+          <h2>Records</h2>
+          <p id="db-schema-label" class="db-schema">VocabVaultDB (v2) · cards</p>
+          <div class="db-stats">
+            <p><span>Cards</span><strong id="db-stat-count">0</strong></p>
+            <p><span>Storage used</span><strong id="db-stat-usage">—</strong></p>
+            <p><span>Persistence</span><strong id="db-persist-badge">Checking</strong></p>
           </div>
           <button id="btn-request-persist" type="button" class="btn btn-quiet">Request persistent storage</button>
         </div>
 
         <div class="db-panel stack">
           <h3>Backup</h3>
-          <div class="action-row">
+          <div class="db-actions">
             <button id="btn-export-json" type="button" class="btn">Download</button>
-            <button id="btn-copy-json" type="button" class="btn btn-quiet">Copy</button>
+            <button id="btn-copy-json" type="button" class="btn">Copy</button>
+            <label class="btn" style="cursor: pointer;">
+              <span>Import</span>
+              <input id="input-import-file" type="file" accept=".json,application/json" class="hidden" />
+            </label>
           </div>
-          <label class="btn btn-quiet" style="cursor: pointer;">
-            <span>Import backup</span>
-            <input id="input-import-file" type="file" accept=".json,application/json" class="hidden" />
-          </label>
         </div>
 
         <div class="db-panel stack">
@@ -1018,12 +1134,12 @@
             <h3>Snapshot</h3>
             <span id="db-raw-bytes" class="hint">0 B</span>
           </div>
-          <pre id="db-raw-viewer" class="raw"></pre>
+          <div id="db-raw-viewer" class="db-records"></div>
         </div>
 
         <div class="db-panel">
           <button type="button" class="row-between w-full" style="width: 100%; background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0;" @click="maintenanceOpen = !maintenanceOpen" :aria-expanded="maintenanceOpen.toString()">
-            <span style="font-size: 15px;">Maintenance</span>
+            <span style="font-family: var(--serif); font-size: 22px;">Maintenance</span>
             <span class="hint" x-text="maintenanceOpen ? 'Close' : 'Open'"></span>
           </button>
           <div class="stack" style="margin-top: 12px;" x-show="maintenanceOpen" x-cloak>
@@ -1066,22 +1182,15 @@
         <div id="swipe-pill-remembered" class="swipe-pill" aria-hidden="true"><i data-lucide="check"></i></div>
 
         <div id="flashcard-drag-layer">
+          <div class="card-cast" aria-hidden="true"></div>
           <div id="flashcard-inner">
             <div id="card-front-face" class="card-face">
-              <div class="card-kicker">
-                <div id="card-front-labels" class="chip-row"></div>
-                <span id="card-front-meta" class="hint">Status</span>
-              </div>
               <div class="card-prompt">
                 <div id="card-front-text">—</div>
               </div>
             </div>
 
             <div id="card-back-face" class="card-face card-back">
-              <div class="card-kicker">
-                <span id="card-back-prompt-echo" class="hint" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">English</span>
-                <span id="card-back-retry-badge" class="hidden status-pill">Redraw</span>
-              </div>
               <div class="card-prompt card-answer">
                 <div id="card-back-text">—</div>
                 <p id="card-back-pinyin" class="hidden pinyin" style="margin: 10px 0 0;"></p>
@@ -1287,7 +1396,7 @@
 
   <div id="modal-confirm" class="modal hidden" style="z-index: 55; align-items: center; padding: 16px;">
     <div class="modal-sheet narrow">
-      <h3 id="confirm-title" style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 500;">Confirm</h3>
+      <h3 id="confirm-title" style="margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 500;">Confirm</h3>
       <p id="confirm-message" class="quiet"></p>
       <div class="split" style="margin-top: 16px;">
         <button id="btn-confirm-cancel" type="button" class="btn btn-quiet">Cancel</button>
@@ -2118,7 +2227,7 @@
       document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
       document.getElementById('icon-moon').classList.toggle('hidden', isDark);
       document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-        meta.setAttribute('content', isDark ? '#0E1011' : '#F6F6F4');
+        meta.setAttribute('content', isDark ? '#0E1011' : '#F9F7F2');
       });
       localStorage.setItem('vocabvault_theme', isDark ? 'dark' : 'light');
     }
@@ -2317,6 +2426,20 @@
       document.getElementById('swipe-pill-remembered').style.opacity = '0';
     }
 
+    function flyThenGrade(remembered) {
+      const s = state.session;
+      if (!s.active || !s.currentCard || s.isGrading) return;
+      s.isGrading = true;
+      const dragLayer = document.getElementById('flashcard-drag-layer');
+      dragLayer.style.transition = 'transform 180ms ease-out';
+      dragLayer.style.transform = `translate3d(${remembered ? 420 : -420}px, 0px, 0px) rotate(${remembered ? 14 : -14}deg)`;
+      document.getElementById(remembered ? 'swipe-pill-remembered' : 'swipe-pill-forgot').style.opacity = '1';
+      window.setTimeout(() => {
+        s.isGrading = false;
+        gradeCurrentCard(remembered);
+      }, 150);
+    }
+
     function renderActiveCard() {
       const s = state.session;
       const card = s.currentCard;
@@ -2346,36 +2469,13 @@
       s.isRevealed = false;
 
       // Always prompt with English (no notes), test on Chinese translation
-      const cardLabels = getCardLabels(card);
-      document.getElementById('card-front-labels').innerHTML = cardLabels
-        .map((l) => `<span class="mini-chip">${escapeHtml(l)}</span>`)
-        .join('');
-      refreshIcons();
       document.getElementById('card-front-text').textContent = card.translation;
       const hintEl = document.getElementById('flip-hint');
       if (hintEl) hintEl.textContent = 'Tap to reveal.';
 
-      // Understated status indicator on front card
-      const metaEl = document.getElementById('card-front-meta');
-      if (s.round > 1) {
-        metaEl.textContent = 'Redraw';
-        metaEl.className = 'hint status-warn';
-      } else if (card.lastCorrect === false) {
-        metaEl.textContent = 'Missed last';
-        metaEl.className = 'hint status-bad';
-      } else if (card.lastDrawnAt === null) {
-        metaEl.textContent = 'New';
-        metaEl.className = 'hint';
-      } else {
-        metaEl.textContent = formatRelativeDate(card.lastDrawnAt);
-        metaEl.className = 'hint status-ok';
-      }
-
       // Populate Back Face (Chinese translation + optional notes)
-      document.getElementById('card-back-prompt-echo').textContent = card.translation;
       document.getElementById('card-back-text').textContent = card.term;
       renderTermPinyin('card-back-pinyin', card.term);
-      document.getElementById('card-back-retry-badge').classList.toggle('hidden', s.round === 1);
 
       const notesEl = document.getElementById('card-back-notes');
       if (card.notes) {
@@ -2605,7 +2705,19 @@
       const byteSize = new Blob([jsonString]).size;
 
       document.getElementById('db-stat-count').textContent = cards.length;
-      document.getElementById('db-raw-viewer').textContent = jsonString;
+      const viewer = document.getElementById('db-raw-viewer');
+      viewer.innerHTML = cards.length
+        ? cards.map((card) => {
+            const labels = getCardLabels(card);
+            const labelText = labels.length ? labels.join(' · ') : 'Unlabeled';
+            return `
+              <article class="db-record">
+                <div class="term">${escapeHtml(card.term)}</div>
+                <div class="meaning">${escapeHtml(card.translation)}</div>
+                <div class="meta-line">#${card.id} · ${escapeHtml(labelText)}</div>
+              </article>`;
+          }).join('')
+        : '<p class="db-empty">No cards stored.</p>';
       document.getElementById('db-raw-bytes').textContent =
         byteSize < 1024 ? `${byteSize} B` : `${(byteSize / 1024).toFixed(2)} KB`;
 
@@ -2615,7 +2727,7 @@
           const { usage = 0, quota = 0 } = await navigator.storage.estimate();
           const usageMB = (usage / (1024 * 1024)).toFixed(2);
           const quotaGB = (quota / (1024 * 1024 * 1024)).toFixed(1);
-          document.getElementById('db-stat-usage').innerHTML = `${usageMB} MB<span class="hint" style="display:block;margin-top:2px;font-weight:500;">of ${quotaGB} GB</span>`;
+          document.getElementById('db-stat-usage').textContent = `${usageMB} MB of ${quotaGB} GB`;
         } else {
           document.getElementById('db-stat-usage').textContent = 'API Unavailable';
         }
@@ -2623,8 +2735,9 @@
         const badge = document.getElementById('db-persist-badge');
         if (navigator.storage && navigator.storage.persisted) {
           const isPersisted = await navigator.storage.persisted();
-          badge.textContent = isPersisted ? 'Persistent' : 'Best-Effort';
-          badge.className = isPersisted ? 'status-pill status-ok' : 'status-pill status-warn';
+          badge.textContent = isPersisted ? 'Persistent' : 'Best effort';
+          badge.classList.toggle('status-ok', isPersisted);
+          badge.classList.toggle('status-warn', !isPersisted);
         }
       } catch (err) {
         console.warn('Storage estimate error:', err);
@@ -2865,8 +2978,8 @@
         e.preventDefault();
         openCardActions();
       });
-      document.getElementById('btn-mark-forgot').addEventListener('click', () => gradeCurrentCard(false));
-      document.getElementById('btn-mark-remembered').addEventListener('click', () => gradeCurrentCard(true));
+      document.getElementById('btn-mark-forgot').addEventListener('click', () => flyThenGrade(false));
+      document.getElementById('btn-mark-remembered').addEventListener('click', () => flyThenGrade(true));
       document.getElementById('btn-start-redraw').addEventListener('click', startRedrawRound);
       document.getElementById('btn-stop-early').addEventListener('click', exitSessionToSetup);
       document.getElementById('btn-draw-next-batch').addEventListener('click', startTestSession);
@@ -2951,10 +3064,7 @@
         }
 
         if (isHorizontalDrag && Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.1) {
-          const remembered = dx > 0;
-          dragLayer.style.transition = 'transform 160ms ease-out';
-          dragLayer.style.transform = `translate3d(${remembered ? 420 : -420}px, 0px, 0px) rotate(${remembered ? 14 : -14}deg)`;
-          setTimeout(() => gradeCurrentCard(remembered), 130);
+          flyThenGrade(dx > 0);
         } else {
           resetDragVisuals(true);
         }
@@ -2979,10 +3089,10 @@
           toggleCardFlip();
         } else if (e.code === 'ArrowLeft') {
           e.preventDefault();
-          gradeCurrentCard(false);
+          flyThenGrade(false);
         } else if (e.code === 'ArrowRight') {
           e.preventDefault();
-          gradeCurrentCard(true);
+          flyThenGrade(true);
         }
       });
 
