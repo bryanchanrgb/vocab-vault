@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>VocabVault — Local PWA Flashcards</title>
 
-  <meta name="theme-color" content="#F9F7F2" />
-  <meta name="theme-color" content="#F9F7F2" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#F7F7F5" />
+  <meta name="theme-color" content="#F7F7F5" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0E1011" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,14 +14,14 @@
   <meta name="apple-mobile-web-app-title" content="VocabVault" />
   <meta name="description" content="Standalone local-first Chinese flashcard memory test with transparent IndexedDB storage." />
 
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=15" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@500;600&family=Source+Sans+3:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet" />
 
   <script src="./pinyin-pro.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -39,8 +39,7 @@
             line: 'var(--line)',
           },
           fontFamily: {
-            serif: ['"Source Serif 4"', '"Noto Serif SC"', 'Georgia', 'serif'],
-            sans: ['"Source Sans 3"', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
+            sans: ['Outfit', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
             mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
           },
         },
@@ -52,8 +51,8 @@
 
   <style>
     :root {
-      --paper: #F9F7F2;
-      --sheet: #FFFEFB;
+      --paper: #F7F7F5;
+      --sheet: #FCFCFB;
       --ink: #1C1C1A;
       --muted: #6F6F6A;
       --faint: #9A9A94;
@@ -67,7 +66,7 @@
       --jade: #3F6B56;
       --amber: #8A6840;
       --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-      --serif: "Source Serif 4", "Noto Serif SC", Georgia, serif;
+      --display: "Outfit", "Noto Sans SC", system-ui, sans-serif;
     }
 
     html.dark {
@@ -102,7 +101,8 @@
       margin: 0;
       color: var(--ink);
       background: var(--paper);
-      font-family: "Source Sans 3", "Noto Sans SC", system-ui, sans-serif;
+      font-family: "Outfit", "Noto Sans SC", system-ui, sans-serif;
+      font-weight: 300;
       font-size: 15px;
       line-height: 1.5;
       font-variant-numeric: tabular-nums;
@@ -147,9 +147,9 @@
 
     .brand-mark {
       margin: 0;
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 400;
       letter-spacing: 0.22em;
       text-transform: uppercase;
     }
@@ -232,9 +232,9 @@
 
     .setup-hero h2, .panel h2, .summary-card h2 {
       margin: 14px 0 0;
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 40px;
-      font-weight: 500;
+      font-weight: 300;
       line-height: 1.05;
       letter-spacing: -0.02em;
     }
@@ -266,8 +266,9 @@
     #btn-draw-next-batch,
     #btn-start-redraw {
       margin-top: 28px;
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 28px;
+      font-weight: 300;
       letter-spacing: 0.04em;
     }
 
@@ -564,18 +565,18 @@
     }
 
     #card-front-text {
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: clamp(1.55rem, 6.4vw, 1.95rem);
       line-height: 1.28;
-      font-weight: 400;
+      font-weight: 300;
       letter-spacing: -0.01em;
     }
 
     #card-back-text {
-      font-family: "Noto Serif SC", var(--serif);
+      font-family: "Noto Sans SC", var(--display);
       font-size: clamp(2.4rem, 12vw, 3.2rem);
       line-height: 1.15;
-      font-weight: 500;
+      font-weight: 300;
     }
 
     #card-back-face.is-answer-hidden .card-answer { opacity: 0; }
@@ -599,7 +600,7 @@
       margin: 0;
       text-align: center;
       color: var(--faint);
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 16px;
     }
 
@@ -645,7 +646,7 @@
     .summary-grid div { padding: 12px 6px; }
     .summary-grid div + div { border-left: 1px solid var(--line); }
     .summary-grid span { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-    .summary-grid strong { display: block; margin-top: 4px; font-family: var(--serif); font-size: 28px; font-weight: 500; }
+    .summary-grid strong { display: block; margin-top: 4px; font-family: var(--display); font-size: 28px; font-weight: 500; }
 
     .stack { display: grid; gap: 8px; }
 
@@ -671,9 +672,9 @@
     .stats-board strong {
       display: block;
       margin-top: 2px;
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 28px;
-      font-weight: 500;
+      font-weight: 300;
     }
 
     .dot { width: 5px; height: 5px; border-radius: 999px; }
@@ -719,7 +720,7 @@
     }
 
     .term {
-      font-family: "Noto Serif SC", serif;
+      font-family: "Noto Sans SC", var(--display);
       font-size: 26px;
       font-weight: 500;
       line-height: 1.15;
@@ -735,14 +736,14 @@
     .db-panel h2, .db-panel h3 { margin: 0; font-weight: 500; }
     .db-panel h2 {
       margin-top: 10px;
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 34px;
-      font-weight: 400;
+      font-weight: 300;
       letter-spacing: -0.02em;
     }
     .db-panel h3 {
       color: var(--ink);
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 22px;
       font-weight: 400;
       letter-spacing: 0;
@@ -825,9 +826,20 @@
       right: 0;
       bottom: 0;
       z-index: 30;
-      padding: 10px 22px max(16px, env(safe-area-inset-bottom));
+      padding: 10px 22px max(16px, env(safe-area-inset-bottom, 0px));
       background: var(--paper);
       border-top: 1px solid var(--line);
+    }
+
+    .app-nav::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: env(safe-area-inset-bottom, 0px);
+      background: var(--paper);
+      pointer-events: none;
     }
 
     .nav-grid {
@@ -843,7 +855,7 @@
       color: var(--muted);
       min-height: 44px;
       padding: 8px 4px;
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 15px;
       letter-spacing: 0.18em;
       text-transform: uppercase;
@@ -896,14 +908,14 @@
 
     .modal-head h3 {
       margin: 0;
-      font-family: var(--serif);
+      font-family: var(--display);
       font-size: 28px;
-      font-weight: 500;
+      font-weight: 300;
     }
     .modal-head p, .quiet { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 
     .choice { text-align: left; }
-    .choice strong { display: block; font-family: var(--serif); font-size: 22px; font-weight: 500; }
+    .choice strong { display: block; font-family: var(--display); font-size: 22px; font-weight: 500; }
     .choice span { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
 
     .form-stack { display: grid; gap: 14px; }
@@ -1139,7 +1151,7 @@
 
         <div class="db-panel">
           <button type="button" class="row-between w-full" style="width: 100%; background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0;" @click="maintenanceOpen = !maintenanceOpen" :aria-expanded="maintenanceOpen.toString()">
-            <span style="font-family: var(--serif); font-size: 22px;">Maintenance</span>
+            <span style="font-family: var(--display); font-size: 22px;">Maintenance</span>
             <span class="hint" x-text="maintenanceOpen ? 'Close' : 'Open'"></span>
           </button>
           <div class="stack" style="margin-top: 12px;" x-show="maintenanceOpen" x-cloak>
@@ -1396,7 +1408,7 @@
 
   <div id="modal-confirm" class="modal hidden" style="z-index: 55; align-items: center; padding: 16px;">
     <div class="modal-sheet narrow">
-      <h3 id="confirm-title" style="margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 500;">Confirm</h3>
+      <h3 id="confirm-title" style="margin: 0; font-family: var(--display); font-size: 28px; font-weight: 500;">Confirm</h3>
       <p id="confirm-message" class="quiet"></p>
       <div class="split" style="margin-top: 16px;">
         <button id="btn-confirm-cancel" type="button" class="btn btn-quiet">Cancel</button>
@@ -2227,7 +2239,7 @@
       document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
       document.getElementById('icon-moon').classList.toggle('hidden', isDark);
       document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-        meta.setAttribute('content', isDark ? '#0E1011' : '#F9F7F2');
+        meta.setAttribute('content', isDark ? '#0E1011' : '#F7F7F5');
       });
       localStorage.setItem('vocabvault_theme', isDark ? 'dark' : 'light');
     }
