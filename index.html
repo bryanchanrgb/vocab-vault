@@ -21,7 +21,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@500;600&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet" />
 
   <script src="./pinyin-pro.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -470,7 +470,7 @@
       justify-content: center;
       user-select: none;
       touch-action: pan-y;
-      padding: 36px 22px 28px 10px;
+      padding: 32px 16px;
       overflow: visible;
     }
 
@@ -484,18 +484,18 @@
     .card-cast {
       position: absolute;
       z-index: 0;
-      inset: 14px -8px -6px 16px;
+      inset: 12px 2px -2px 2px;
       border-radius: 12px;
       pointer-events: none;
       background: rgba(58, 48, 34, 0.16);
       filter: blur(22px);
-      transform: translate(14px, 18px);
+      transform: translate(3px, 14px);
     }
 
     html.dark .card-cast {
       background: rgba(0, 0, 0, 0.82);
       filter: blur(26px);
-      transform: translate(16px, 20px);
+      transform: translate(4px, 16px);
     }
 
     #flashcard-inner {
@@ -529,9 +529,9 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.92),
         inset 1px 0 0 rgba(255, 255, 255, 0.4),
         0 1px 0 rgba(52, 44, 32, 0.05),
-        2px 3px 5px rgba(52, 44, 32, 0.05),
-        7px 12px 22px -8px rgba(52, 44, 32, 0.16),
-        16px 26px 40px -14px rgba(52, 44, 32, 0.14);
+        0 4px 8px rgba(52, 44, 32, 0.05),
+        2px 12px 22px -8px rgba(52, 44, 32, 0.16),
+        4px 24px 40px -14px rgba(52, 44, 32, 0.14);
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       overflow: hidden;
@@ -544,9 +544,9 @@
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.08),
         0 0 0 1px rgba(255, 255, 255, 0.04),
-        3px 6px 12px rgba(0, 0, 0, 0.38),
-        12px 20px 32px -8px rgba(0, 0, 0, 0.58),
-        22px 34px 52px -14px rgba(0, 0, 0, 0.5);
+        0 6px 12px rgba(0, 0, 0, 0.38),
+        3px 18px 32px -8px rgba(0, 0, 0, 0.58),
+        6px 30px 52px -14px rgba(0, 0, 0, 0.5);
     }
 
     .card-back { transform: rotateY(180deg); }
@@ -573,10 +573,10 @@
     }
 
     #card-back-text {
-      font-family: "Noto Sans SC", var(--display);
+      font-family: "Noto Serif SC", serif;
       font-size: clamp(2.4rem, 12vw, 3.2rem);
       line-height: 1.15;
-      font-weight: 300;
+      font-weight: 500;
     }
 
     #card-back-face.is-answer-hidden .card-answer { opacity: 0; }
@@ -720,7 +720,7 @@
     }
 
     .term {
-      font-family: "Noto Sans SC", var(--display);
+      font-family: "Noto Serif SC", serif;
       font-size: 26px;
       font-weight: 500;
       line-height: 1.15;
