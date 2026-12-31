@@ -8,7 +8,7 @@
  * - Caches Tailwind/Google Fonts dynamically on first visit for offline styling.
  */
 
-const CACHE_NAME = 'vocabvault-shell-v11';
+const CACHE_NAME = 'vocabvault-shell-v12';
 const SHARE_CACHE = 'vocabvault-share-inbox';
 const CORE_ASSETS = [
   './',
@@ -89,6 +89,8 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = url.origin === self.location.origin;
   const isCacheableCdn =
     url.hostname === 'cdn.tailwindcss.com' ||
+    url.hostname === 'cdn.jsdelivr.net' ||
+    url.hostname === 'unpkg.com' ||
     url.hostname === 'fonts.googleapis.com' ||
     url.hostname === 'fonts.gstatic.com';
 
